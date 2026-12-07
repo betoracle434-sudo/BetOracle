@@ -1,1 +1,505 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1e3f" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme:dark)">
+<title>Match | BetOracle</title>
+<link rel="icon" id="fav" href="data:,">
+<style>
+:root{--navy:#0b1e3f;--red:#e63b2e;--bg:#fff;--sf:#fff;--mut:#f1f3f7;--tx:#162036;--t2:#5f6b82;--bd:#e3e7ef;--bd2:#c3cbdd;--ok:#14733f;--okb:#e2f4ea;--no:#c0332a;--nob:#fde8e6;--gd:#1c4fa0;--gdb:#e6eefb;--wn:#7a5200;--wnb:#fff1cf;--okf:#14733f;--nof:#c0332a;--vdf:#5f6b82;--chip:#0b1e3f;--me:rgba(230,59,46,.10);--bar:#14733f}
+@media (prefers-color-scheme:dark){:root{--navy:#050505;--bg:#000;--sf:#0d0d0d;--mut:#1a1a1a;--tx:#f2f2f2;--t2:#9a9a9a;--bd:#262626;--bd2:#3a3a3a;--ok:#5fd49a;--okb:#0f2e22;--no:#ff7a70;--nob:#3a1412;--gd:#9cc0ff;--gdb:#13213f;--wn:#ffd479;--wnb:#33270a;--chip:#e63b2e;--me:rgba(230,59,46,.18);--bar:#5fd49a}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+.top{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;border-bottom:1px solid rgba(255,255,255,.06)}
+.in{max-width:680px;margin:0 auto;padding:0 12px}
+.bar{display:flex;align-items:center;gap:10px;height:52px}
+.logo{width:34px;height:34px;border-radius:8px;display:block}
+.name{font-weight:700;font-size:19px;letter-spacing:-.2px;flex:1}
+.lb{display:inline-flex;align-items:center;height:34px;padding:0 14px;border:1px solid rgba(255,255,255,.35);border-radius:17px;background:transparent;color:#fff;font-weight:600;text-decoration:none;cursor:pointer}
+main{max-width:680px;margin:0 auto;padding:12px 12px 40px}
+.card{margin:0 0 12px;padding:12px;background:var(--sf);border:1px solid var(--bd);border-radius:12px}
+.card h2{margin:0 0 10px;font-size:16px;letter-spacing:-.2px}
+.sub{margin:-6px 0 10px;font-size:12px;color:var(--t2)}
+.lgl{font-size:12px;color:var(--t2);text-align:center}
+.mh{display:grid;grid-template-columns:1fr 104px 1fr;gap:6px;align-items:start;margin-top:10px}
+.tmx{text-align:center}
+.tmx b{display:block;margin-top:6px;font-size:15px;line-height:1.2;overflow-wrap:anywhere}
+.av{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;color:#fff;font-weight:700;font-size:16px}
+.mid{text-align:center;padding-top:2px}
+.big{font-size:27px;font-weight:800;letter-spacing:-.5px;line-height:1.1}
+.big.dim{text-decoration:line-through;color:var(--t2)}
+.sm{font-size:12px;color:var(--t2)}
+.tg{display:block;margin-top:4px;font-size:12px;color:var(--t2);font-weight:600}
+.tg.live{color:var(--red);font-weight:700}
+.tg.pp{color:var(--wn)}
+.tg.live::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
+.meta{margin-top:10px;font-size:13px;color:var(--t2);text-align:center}
+.pk{margin-top:12px;padding:8px 10px;border-left:3px solid var(--t2);background:var(--mut);border-radius:0 8px 8px 0}
+.pk.strong{border-color:var(--ok)}
+.pk.good{border-color:var(--gd)}
+.pk.risky{border-color:var(--wn)}
+.pk + .pk{margin-top:8px}
+.pr{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pr b{font-size:14px}
+.bg,.rs{font-size:11px;font-weight:600;padding:1px 8px;border-radius:10px;white-space:nowrap}
+.bg.strong{background:var(--okb);color:var(--ok)}
+.bg.good{background:var(--gdb);color:var(--gd)}
+.bg.risky{background:var(--wnb);color:var(--wn)}
+.rs{margin-left:auto;color:#fff}
+.rs.won{background:var(--okf)}
+.rs.lost{background:var(--nof)}
+.rs.void{background:var(--vdf)}
+.why{margin:2px 0 0;font-size:13px;color:var(--t2)}
+.made{margin:4px 0 0;font-size:12px;color:var(--t2)}
+.pk.vd b{text-decoration:line-through;color:var(--t2)}
+.np{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--mut);font-size:13px;color:var(--t2)}
+.msg{padding:24px 10px;text-align:center;color:var(--t2)}
+.seg{display:flex;gap:4px;padding:3px;margin:0 0 10px;background:var(--mut);border-radius:20px}
+.seg button{flex:1;height:32px;border:0;border-radius:16px;background:transparent;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
+.seg button.on{background:var(--chip);color:#fff}
+.wdl{display:flex;height:26px;border-radius:13px;overflow:hidden;background:var(--mut)}
+.wdl i{display:flex;align-items:center;justify-content:center;min-width:0;font-style:normal;font-size:12px;font-weight:700;color:#fff;transform-origin:left;animation:grow .8s cubic-bezier(.2,.8,.2,1) both}
+.wdl .w{background:var(--okf)}.wdl .d{background:var(--vdf)}.wdl .l{background:var(--nof)}
+.wl{display:flex;justify-content:space-between;margin:4px 2px 10px;font-size:12px;color:var(--t2)}
+.wl b{color:var(--tx)}
+.hr{display:grid;grid-template-columns:50px 1fr 44px 1fr;gap:6px;align-items:center;padding:7px 0;border-top:1px solid var(--bd);font-size:13px}
+.hr .dt{color:var(--t2);font-size:12px}
+.hr .t2{text-align:right}
+.sc{text-align:center;font-weight:700;background:var(--mut);border-radius:6px;padding:1px 0}
+.cp{grid-column:2 / 5;margin-top:-4px;font-size:11px;color:var(--t2)}
+.avg{margin:4px 0 6px;font-size:13px;color:var(--t2)}
+.avg b{color:var(--tx)}
+.st{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--bd);font-size:13px}
+.st.hd{border-top:0;padding-top:0;font-weight:700}
+.st .c{text-align:center}
+.st small{display:block;font-size:11px;color:var(--t2);font-weight:500}
+.dots{display:flex;gap:3px;justify-content:center;flex-wrap:wrap;margin-top:4px}
+.dot{width:9px;height:9px;border-radius:50%}
+.dot.y{background:var(--okf)}.dot.n{background:var(--nof)}
+.tb{margin:0 0 14px}
+.tb:last-child{margin-bottom:0}
+.tb h3{margin:0 0 6px;font-size:14px}
+.rb{margin:0 0 9px}
+.rl{display:flex;justify-content:space-between;font-size:12px;color:var(--t2)}
+.rl b{color:var(--tx)}
+.rbar{height:9px;border-radius:5px;background:var(--mut);overflow:hidden}
+.rbar i{display:block;height:100%;border-radius:5px;background:var(--bar);transform-origin:left;animation:grow .8s cubic-bezier(.2,.8,.2,1) both}
+.fh{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:0 0 6px}
+.fh h3{margin:0;font-size:14px}
+.fh select{max-width:50%;height:32px;padding:0 8px;border:2px solid var(--bd2);border-radius:16px;background:var(--sf)}
+.pills{display:flex;gap:6px;margin:0 0 4px}
+.pill{flex:1;padding:4px 0;border-radius:8px;text-align:center;font-size:12px;font-weight:700;color:#fff}
+.pill.w{background:var(--okf)}.pill.d{background:var(--vdf)}.pill.l{background:var(--nof)}
+.fm{display:grid;grid-template-columns:46px 1fr 28px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--bd);font-size:13px}
+.fm .dt{font-size:12px;color:var(--t2)}
+.fm .tt{line-height:1.3}
+.fm .tt small{display:block;font-size:11px;color:var(--t2)}
+.fm .tt em{font-style:normal;font-weight:700}
+.ch{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;color:#fff;font-size:12px;font-weight:700}
+.ch.W{background:var(--okf)}.ch.D{background:var(--vdf)}.ch.L{background:var(--nof)}
+.va{display:block;width:100%;height:36px;margin-top:8px;border:1px solid var(--bd2);border-radius:18px;background:transparent;font-weight:600;cursor:pointer;transition:background .2s,transform .12s}
+.va:active{transform:scale(.97);background:var(--mut)}
+.lgd{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;font-size:11px}
+.lgd span{padding:2px 8px;border-radius:10px;font-weight:600}
+.lgd .q{background:var(--gdb);color:var(--gd)}
+.lgd .p{background:var(--wnb);color:var(--wn)}
+.lgd .r{background:var(--nob);color:var(--no)}
+.tr{display:grid;grid-template-columns:30px 1fr 24px 24px 24px 24px 32px 32px;gap:2px;align-items:center;padding:6px 2px;border-top:1px solid var(--bd);font-size:13px;text-align:center}
+.tr.hd{border-top:0;font-size:11px;font-weight:700;color:var(--t2)}
+.tr .tn{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px}
+.tr .ps{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-size:12px;font-weight:700}
+.tr.q .ps{background:var(--gdb);color:var(--gd)}
+.tr.p .ps{background:var(--wnb);color:var(--wn)}
+.tr.r .ps{background:var(--nob);color:var(--no)}
+.tr.me{background:var(--me);font-weight:700;border-radius:8px}
+.rec{margin-top:12px;padding:10px;border-radius:10px;background:var(--mut);font-size:13px}
+.rec b{color:var(--tx)}
+.share{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:46px;border:0;border-radius:23px;background:var(--red);color:#fff;font-weight:700;font-size:16px;cursor:pointer;transition:transform .12s}
+.share:active{transform:scale(.97)}
+.ft{position:sticky;bottom:0;z-index:4;margin:20px -12px -40px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));font-size:12px;color:var(--t2);text-align:center;background:var(--bg);border-top:1px solid var(--bd)}
+.toast{position:fixed;left:50%;bottom:80px;z-index:30;padding:10px 18px;border-radius:20px;background:var(--navy);color:#fff;font-size:14px;opacity:0;transform:translate(-50%,10px);pointer-events:none;transition:opacity .25s,transform .25s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.sk{height:130px;margin:0 0 12px;border-radius:12px;border:1px solid var(--bd);background:linear-gradient(90deg,var(--sf) 25%,var(--mut) 50%,var(--sf) 75%);background-size:200% 100%;animation:shim 1.2s linear infinite}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(230,59,46,.65)}100%{box-shadow:0 0 0 7px rgba(230,59,46,0)}}
+@keyframes shim{to{background-position:-200% 0}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{transform:scale(.5);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+.card{animation:rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms)}
+.rs{animation:pop .5s .5s cubic-bezier(.2,.8,.2,1) both}
+.msg{animation:fade .3s}
+.lb,.seg button{transition:background .2s,transform .12s}
+.lb:active{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top"><div class="in"><div class="bar">
+  <img class="logo" id="logo" alt="BetOracle logo" src="data:,">
+  <div class="name">BetOracle</div>
+  <a class="lb" href="index.html">&#8592; Matches</a>
+</div></div></div>
+
+<main>
+  <div id="app"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+  <p class="ft">Picks come from team form and head-to-head stats. No odds and no booking codes. Bet responsibly, 18+ only.</p>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* STAGE 2: sample data. Later set USE_SAMPLE = false and the page reads
+   /api/match/{id}, which must return one object like this:
+   { id, country, league, date:"YYYY-MM-DD", time:"HH:MM" (Nigeria time), home, away,
+     status:"scheduled|live|finished|postponed", score:"2-1" or null, ht:"1-0" or null,
+     pick:{ label, level:"strong|good|risky", reason, result:"won|lost|void|null", made:"YYYY-MM-DDTHH:MM" (Nigeria time) } or null,
+     others:[ { label, level, reason, result } ],           (other picks that passed for this match)
+     leagueRecord:{ won, total },                           (this league, last 30 days)
+     h2h:[ { date, home, away, score:"2-1", comp } ],       (newest first)
+     form:{ home:[match,...], away:[match,...] },           (each team's recent matches, newest first, 20 is plenty)
+        match = { date, home, away, score:"2-1", ht:"1-0" or null, comp }
+     table:[ { team, p, w, d, l, gf, ga, pts } ] (already sorted),
+     zones:{ qual:4, play:2, rel:3 } }                      (top 4 = qualification, next 2 = playoff, last 3 = relegation)
+   All percentages and averages are worked out on the page from h2h and form. */
+var USE_SAMPLE = false;
+var N_LAST = 10;   /* "scored a goal" and the recent-matches percentages use this many matches */
+var SHOW_FIRST = 6; /* matches shown before "View all" */
+
+var LOGO = "data:image/jpeg;base64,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";
+
+var $ = function (s) { return document.querySelector(s); };
+function el(id) { return document.getElementById(id); }
+$("#logo").src = LOGO;
+$("#fav").href = LOGO;
+
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function pad(n) { return String(n).padStart(2, "0"); }
+function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function parse(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function hash(s) { var x = 0; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x; }
+function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function fmtDate(s) { return parse(s).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }); }
+function shortDate(s) { return parse(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); }
+function pct(n, t) { return t ? Math.round(n * 100 / t) : 0; }
+
+/* Current date and time in Nigeria (WAT), whatever the phone's own time zone is */
+function wat() {
+  var o = {};
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date()).forEach(function (x) { o[x.type] = x.value; });
+  return { date: o.year + "-" + o.month + "-" + o.day, min: (+o.hour) * 60 + (+o.minute) };
+}
+var TODAY = wat().date;
+
+/* ---------- sample data (stage 2 only) ---------- */
+var LG = [
+ ["England","Premier League","Arsenal,Chelsea,Liverpool,Man City"],["England","Championship","Leeds,Sunderland,Norwich,Burnley"],
+ ["England","Women's Super League","Arsenal W,Chelsea W,Man City W,Liverpool W"],["Spain","La Liga","Barcelona,Atletico Madrid,Real Betis,Sevilla"],
+ ["Spain","La Liga 2","Burgos,Cadiz,Malaga,Elche"],["Italy","Serie A","Inter,Napoli,Roma,Lazio"],["Italy","Serie B","Parma,Como,Venezia,Palermo"],
+ ["Germany","Bundesliga","Bayern,Dortmund,Leverkusen,Stuttgart"],["Germany","2. Bundesliga","Hamburg,Schalke,Hannover,Koln"],
+ ["France","Ligue 1","PSG,Marseille,Lyon,Monaco"],["France","Ligue 2","Metz,Lorient,Caen,Guingamp"],["Netherlands","Eredivisie","Ajax,FC Utrecht,PSV,Feyenoord"],
+ ["Portugal","Primeira Liga","Benfica,Porto,Sporting,Braga"],["Turkey","Super Lig","Galatasaray,Fenerbahce,Besiktas,Trabzonspor"],
+ ["Belgium","Pro League","Club Brugge,Anderlecht,Genk,Gent"],["Scotland","Premiership","Celtic,Rangers,Hearts,Aberdeen"],
+ ["Nigeria","NPFL","Enyimba,Rangers Intl,Remo Stars,Rivers United"],["Ghana","Premier League","Hearts of Oak,Asante Kotoko,Aduana,Medeama"],
+ ["South Africa","Premiership","Sundowns,Pirates,Chiefs,Stellenbosch"],["Egypt","Premier League","Al Ahly,Zamalek,Pyramids,Ismaily"],
+ ["Morocco","Botola Pro","Wydad,Raja,FAR Rabat,RS Berkane"],["Saudi Arabia","Pro League","Al Hilal,Al Nassr,Al Ahli,Al Shabab"],
+ ["Brazil","Serie A","Flamengo,Palmeiras,Corinthians,Santos"],["Argentina","Liga Profesional","River Plate,Boca Juniors,Racing,Independiente"],
+ ["USA","MLS","Inter Miami,LA Galaxy,Seattle,Austin"],["Mexico","Liga MX","Cruz Azul,Toluca,America,Tigres"],["Japan","J1 League","Vissel Kobe,Urawa,Kawasaki,Yokohama"],
+ ["Australia","A-League","Wellington Phoenix,Adelaide United,Sydney FC,Melbourne City"],["Europe","Champions League","Barcelona,Bayern,Inter,Liverpool"],
+ ["Europe","Europa League","Roma,Lyon,Porto,Ajax"],["Asia","AFC Champions League Elite","Al Wasl,Al Ittihad,Al Hilal,Pohang"],
+ ["Africa","CAF Champions League","Al Ahly,Wydad,Sundowns,Enyimba"],["World","Club Friendlies","Brentford,Lens,Genk,Basel"]
+];
+var PK = [
+ /* goals */
+ ["Over 0.5 goals","strong","Almost every recent match of both teams had at least one goal."],
+ ["Over 1.5 goals","strong","Both teams play games with 2+ goals almost every week."],
+ ["Over 2.5 goals","good","Both teams had 3+ goals in most of their last 10 matches."],
+ ["Under 4.5 goals","strong","Almost no recent match of either team had 5 goals or more."],
+ /* both teams to score */
+ ["GG (both teams to score)","good","Home team to score 0.5+ and away team to score 0.5+: both scored in most of their last 10 matches."],
+ ["NG (one team fails to score)","good","At least one of the two teams often fails to score."],
+ /* team goals */
+ ["Home team over 0.5 goals","strong","The home team scored in almost every recent home game."],
+ ["Away team over 0.5 goals","good","The away team scored in most of its recent away games."],
+ ["Home team over 1.5 goals","risky","The home team often scores 2+ goals at home."],
+ ["Away team over 1.5 goals","risky","The away team often scores 2+ goals on the road."],
+ /* match result */
+ ["Home win","good","The home side won most of its recent home games."],
+ ["Away win","risky","The away side won most of its recent away games."],
+ ["Home or draw","good","The home side did not lose most of its recent home games."],
+ ["Away or draw","good","The away side rarely loses on the road."],
+ ["Home or away (no draw)","good","Both teams win most games, and few of their matches end level."],
+ ["Draw no bet: Home","good","The home side is stronger, and the stake is returned if the game is a draw."],
+ ["Draw no bet: Away","risky","The away side is stronger, and the stake is returned if the game is a draw."],
+ ["Draw","risky","Both teams draw often and score little against each other."],
+ /* handicap */
+ ["Home +1 handicap","strong","The home side has not lost by 2 or more goals in its recent home games."],
+ ["Home +2 handicap","strong","The home side has not lost by 3 or more goals in its recent home games."],
+ ["Away +1 handicap","good","The away side has not lost by 2 or more goals in its recent away games."],
+ ["Away +2 handicap","strong","The away side has not lost by 3 or more goals in its recent matches."],
+ ["Home -1 handicap","risky","The home side often wins by 2 or more goals at home."],
+ ["Away -1 handicap","risky","The away side often wins by 2 or more goals on the road."],
+ /* halves */
+ ["Home to win either half","risky","Home team to score 0.5+, and the away team is weak on the road."],
+ ["Away to win either half","risky","Away team to score 0.5+, and the home team is weak at home."],
+ ["1st half over 0.5 goals","good","Home team and away team both scored in the first half in most of their last 10 matches."],
+ ["2nd half over 0.5 goals","strong","Almost every recent match of both teams had a goal after half-time."],
+ /* UP markets */
+ ["Home to win 1UP","good","The home side often takes a one-goal lead during the match."],
+ ["Home to win 2UP","risky","The home side often goes two goals up during the match."],
+ ["Away to win 1UP","good","The away side often takes a one-goal lead during the match."],
+ ["Away to win 2UP","risky","The away side often goes two goals up during the match."],
+ /* goals in a row */
+ ["Any team to score 3+ goals in a row: Yes","risky","Both teams have conceded runs of goals in recent matches."],
+ ["Any team to score 3+ goals in a row: No","good","Neither team has scored three in a row in its recent matches."]
+];
+var POOL = (function () { var s = {}, a = []; LG.forEach(function (L) { L[2].split(",").forEach(function (t) { if (!s[t]) { s[t] = 1; a.push(t); } }); }); return a; })();
+
+function goal(rd) { var x = rd(); return x < .22 ? 0 : x < .52 ? 1 : x < .78 ? 2 : x < .92 ? 3 : 4; }
+function genForm(team, league, date, id) {
+  var rd = rng(hash(id + team)), out = [], d = parse(date), day = 0;
+  for (var i = 0; i < 20; i++) {
+    day += 3 + Math.floor(rd() * 5);
+    var dt = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day), opp;
+    do { opp = POOL[Math.floor(rd() * POOL.length)]; } while (opp === team);
+    var home = rd() < 0.5, c = rd(), comp = c < 0.72 ? league : (c < 0.9 ? "National Cup" : "Friendly");
+    var gf = goal(rd) + (home && rd() < .3 ? 1 : 0), ga = goal(rd), hs = home ? gf : ga, as = home ? ga : gf;
+    var h1 = Math.floor(rd() * (hs + 1)), a1 = Math.floor(rd() * (as + 1));
+    out.push({ date: iso(dt), home: home ? team : opp, away: home ? opp : team, score: hs + "-" + as, ht: h1 + "-" + a1, comp: comp });
+  }
+  return out;
+}
+function genH2H(home, away, date, id) {
+  var rd = rng(hash(id + "h2h")), out = [], d = parse(date), day = 0;
+  for (var i = 0; i < 6; i++) {
+    day += 70 + Math.floor(rd() * 130);
+    var dt = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day), h = i % 2 === 0;
+    out.push({ date: iso(dt), home: h ? home : away, away: h ? away : home, score: goal(rd) + "-" + goal(rd), comp: rd() < .8 ? "League" : "National Cup" });
+  }
+  return out;
+}
+function genTable(league, home, away, date) {
+  var rd = rng(hash("tbl" + league + date)), names = [home, away];
+  while (names.length < 12) { var c = POOL[Math.floor(rd() * POOL.length)]; if (names.indexOf(c) < 0) names.push(c); }
+  var rows = names.map(function (n) {
+    var p = 14 + Math.floor(rd() * 4), w = Math.floor(rd() * p * 0.7), d = Math.floor(rd() * (p - w) * 0.6), l = p - w - d;
+    return { team: n, p: p, w: w, d: d, l: l, gf: w * 2 + d + Math.floor(rd() * 8), ga: l * 2 + d + Math.floor(rd() * 6), pts: 3 * w + d };
+  });
+  rows.sort(function (a, b) { return b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga); });
+  return rows;
+}
+function sampleMatch(id) {
+  var mm = /^(\d{4}-\d{2}-\d{2})-(\d+)$/.exec(id || "");
+  if (!mm) return null;
+  var date = mm[1], k = +mm[2].slice(-1), li = +mm[2].slice(0, -1), L = LG[li];
+  if (!L || k > 1) return null;
+  var t = L[2].split(","), r = hash(id), nowMin = wat().min;
+  var hh = 12 + r % 10, mi = [0, 15, 30, 45][(r >>> 4) % 4], mins = hh * 60 + mi, st, sc = null, ht = null;
+  if (r % 17 === 0) st = "postponed";
+  else if (date < TODAY) st = "finished";
+  else if (date > TODAY) st = "scheduled";
+  else st = mins < nowMin - 110 ? "finished" : (mins <= nowMin ? "live" : "scheduled");
+  if (st === "finished" || st === "live") {
+    var a = r % 4, b = (r >>> 3) % 3; sc = a + "-" + b;
+    ht = Math.min(a, (r >>> 5) % 3) + "-" + Math.min(b, (r >>> 7) % 2);
+  }
+  var p = r % 9 === 0 ? null : PK[r % PK.length], pick = null;
+  if (p) {
+    var res = st === "postponed" ? "void" : (st === "finished" ? ((r % 100) < 66 ? "won" : "lost") : null);
+    var made = Math.max(360, mins - 150 - r % 200);
+    pick = { label: p[0], level: p[1], reason: p[2], result: res, made: date + "T" + pad(Math.floor(made / 60)) + ":" + pad(made % 60) };
+  }
+  var others = [];
+  if (p) {
+    var rd = rng(hash(id + "oth")), n = 3, guard = 0;
+    while (others.length < n && guard++ < 50) {
+      var q = PK[Math.floor(rd() * PK.length)];
+      if (q[0] === p[0] || others.some(function (o) { return o.label === q[0]; })) continue;
+      others.push({ label: q[0], level: q[1], reason: q[2], result: st === "postponed" ? "void" : (st === "finished" ? (rd() < .66 ? "won" : "lost") : null) });
+    }
+  }
+  var tot = 18 + hash(L[1]) % 30, won = Math.round(tot * (0.52 + (hash(L[1] + "w") % 20) / 100));
+  return {
+    id: id, country: L[0], league: L[1], date: date, time: pad(hh) + ":" + pad(mi), home: t[k * 2], away: t[k * 2 + 1],
+    status: st, score: sc, ht: ht, pick: pick, others: others, leagueRecord: { won: won, total: tot },
+    h2h: genH2H(t[k * 2], t[k * 2 + 1], date, id),
+    form: { home: genForm(t[k * 2], L[1], date, id), away: genForm(t[k * 2 + 1], L[1], date, id) },
+    table: genTable(L[1], t[k * 2], t[k * 2 + 1], date), zones: { qual: 4, play: 2, rel: 3 }
+  };
+}
+function load(id) {
+  if (USE_SAMPLE) { var m = sampleMatch(id); return m ? Promise.resolve(m) : Promise.reject(new Error("nf")); }
+  return fetch("/api/match/" + encodeURIComponent(id)).then(function (r) { if (!r.ok) throw new Error("bad"); return r.json(); });
+}
+
+/* ---------- helpers for numbers ---------- */
+var LV = { strong: "Strong", good: "Good", risky: "Risky" };
+function sp(s) { var p = String(s).split("-"); return [+p[0], +p[1]]; }
+function pv(m, t) { var s = sp(m.score), h = m.home === t, gf = h ? s[0] : s[1], ga = h ? s[1] : s[0]; return { gf: gf, ga: ga, home: h, res: gf > ga ? "W" : (gf === ga ? "D" : "L") }; }
+function avatar(n) { var w = String(n).split(" "), t = (w[0][0] + (w[1] ? w[1][0] : (w[0][1] || ""))).toUpperCase(); return '<span class="av" style="background:hsl(' + (hash(n) % 360) + ',50%,36%)">' + esc(t) + "</span>"; }
+function fmtMade(m) { var p = String(m).split("T"); return p[1] + " (Nigeria time) on " + fmtDate(p[0]); }
+function bar(over, total, lblA, lblB) {
+  var a = pct(over, total), b = 100 - a;
+  return '<div class="rb"><div class="rl"><span>' + lblA + " <b>" + a + '%</b></span><span>' + lblB + " <b>" + (total ? b : 0) + '%</b></span></div><div class="rbar"><i style="width:' + a + '%"></i></div></div>';
+}
+function pickBlock(p, status, withMade) {
+  if (status === "postponed") return '<div class="pk vd"><div class="pr"><b>' + esc(p.label) + '</b><span class="rs void">Void</span></div></div>';
+  var rs = p.result === "won" ? '<span class="rs won">&#10003; Won</span>' : (p.result === "lost" ? '<span class="rs lost">&#10007; Lost</span>' : "");
+  return '<div class="pk ' + esc(p.level) + '"><div class="pr"><b>' + esc(p.label) + '</b><span class="bg ' + esc(p.level) + '">' + (LV[p.level] || "") + "</span>" + rs + '</div><p class="why">' + esc(p.reason) + "</p>" +
+    (withMade && p.made ? '<p class="made">Pick made ' + esc(fmtMade(p.made)) + ". It is never changed after it is saved.</p>" : "") + "</div>";
+}
+
+/* ---------- sections ---------- */
+var S = { d: null, mode: "all", comp: { h: "All", a: "All" }, all: { h: false, a: false } };
+var BUILD = {};
+
+/* a. header */
+BUILD.a = function (d) {
+  var sc = d.score ? sp(d.score) : null;
+  var tag = { scheduled: ["Scheduled", ""], live: ["LIVE", "live"], finished: ["Finished", ""], postponed: ["Postponed", "pp"] }[d.status] || ["", ""];
+  var mid;
+  if (d.status === "postponed") mid = '<div class="big dim">' + esc(d.time) + "</div>";
+  else if (sc) mid = '<div class="big">' + sc[0] + " - " + sc[1] + "</div>" + (d.ht ? '<div class="sm">HT ' + esc(d.ht) + "</div>" : "");
+  else mid = '<div class="big">' + esc(d.time) + "</div>";
+  mid += '<span class="tg ' + tag[1] + '">' + tag[0] + "</span>";
+  var pk = d.pick ? pickBlock(d.pick, d.status, true) : '<div class="np">No pick: nothing passed the stats checks</div>';
+  return '<div class="lgl">' + esc(d.country) + " &middot; " + esc(d.league) + '</div><div class="mh"><div class="tmx">' + avatar(d.home) + "<b>" + esc(d.home) + '</b></div><div class="mid">' + mid + '</div><div class="tmx">' + avatar(d.away) + "<b>" + esc(d.away) + "</b></div></div>" +
+    '<div class="meta">' + esc(fmtDate(d.date)) + " &middot; " + esc(d.time) + " (Nigeria time)</div>" + pk;
+};
+
+/* b. head to head */
+BUILD.h2h = function (d) {
+  var hh = d.h2h || [];
+  if (!hh.length) return "<h2>Head to head</h2><div class=\"msg\">No earlier meetings found.</div>";
+  var hw = 0, dr = 0, aw = 0, goals = 0;
+  hh.forEach(function (m) {
+    var s = sp(m.score); goals += s[0] + s[1];
+    if (s[0] === s[1]) dr++; else if ((s[0] > s[1] ? m.home : m.away) === d.home) hw++; else aw++;
+  });
+  var n = hh.length;
+  var rows = hh.map(function (m) {
+    return '<div class="hr"><span class="dt">' + esc(shortDate(m.date)) + "</span><span>" + esc(m.home) + '</span><span class="sc">' + esc(m.score.replace("-", " - ")) + '</span><span class="t2">' + esc(m.away) + "</span>" + (m.comp ? '<span class="cp">' + esc(m.comp) + "</span>" : "") + "</div>";
+  }).join("");
+  return "<h2>Head to head</h2><p class=\"sub\">Last " + n + " meetings</p>" +
+    '<div class="wdl"><i class="w" style="flex:' + Math.max(hw, .001) + '">' + (hw || "") + '</i><i class="d" style="flex:' + Math.max(dr, .001) + '">' + (dr || "") + '</i><i class="l" style="flex:' + Math.max(aw, .001) + '">' + (aw || "") + "</i></div>" +
+    '<div class="wl"><span><b>' + hw + "</b> " + esc(d.home) + ' wins</span><span><b>' + dr + "</b> draws</span><span><b>" + aw + "</b> " + esc(d.away) + ' wins</span></div>' +
+    '<div class="avg">Average goals per match: <b>' + (goals / n).toFixed(1) + "</b></div>" + rows;
+};
+
+/* c. overall statistics */
+function sel(list, t, side) { return S.mode === "all" ? list : list.filter(function (m) { return side === "h" ? m.home === t : m.away === t; }); }
+function statCol(list, t) {
+  var gf = 0, ga = 0; list.forEach(function (m) { var p = pv(m, t); gf += p.gf; ga += p.ga; });
+  var last = list.slice(0, N_LAST).map(function (m) { return pv(m, t).gf > 0; });
+  var yes = last.filter(Boolean).length, n = list.length;
+  return { played: n, gf: gf, ga: ga, agf: n ? (gf / n).toFixed(2) : "0.00", aga: n ? (ga / n).toFixed(2) : "0.00", last: last, yes: yes };
+}
+BUILD.stats = function (d) {
+  var h = statCol(sel(d.form.home, d.home, "h"), d.home), a = statCol(sel(d.form.away, d.away, "a"), d.away);
+  var ha = S.mode === "ha";
+  function dots(c) { return '<b>' + c.yes + "/" + c.last.length + '</b><div class="dots">' + c.last.map(function (y) { return '<span class="dot ' + (y ? "y" : "n") + '" title="' + (y ? "Scored" : "Did not score") + '"></span>'; }).join("") + "</div>"; }
+  return "<h2>Overall statistics</h2>" +
+    '<div class="seg" role="group" aria-label="Statistics view"><button type="button" data-mode="all" class="' + (ha ? "" : "on") + '">Overall</button><button type="button" data-mode="ha" class="' + (ha ? "on" : "") + '">Home / Away</button></div>' +
+    '<div class="st hd"><span></span><span class="c">' + esc(d.home) + "<small>" + (ha ? "home games" : "all games") + '</small></span><span class="c">' + esc(d.away) + "<small>" + (ha ? "away games" : "all games") + "</small></span></div>" +
+    '<div class="st"><span>Played games</span><span class="c"><b>' + h.played + '</b></span><span class="c"><b>' + a.played + "</b></span></div>" +
+    '<div class="st"><span>Goals scored<small>total and per game</small></span><span class="c"><b>' + h.gf + "</b><small>" + h.agf + ' per game</small></span><span class="c"><b>' + a.gf + "</b><small>" + a.agf + " per game</small></span></div>" +
+    '<div class="st"><span>Goals conceded<small>total and per game</small></span><span class="c"><b>' + h.ga + "</b><small>" + h.aga + ' per game</small></span><span class="c"><b>' + a.ga + "</b><small>" + a.aga + " per game</small></span></div>" +
+    '<div class="st"><span>Scored a goal<small>last ' + N_LAST + " matches, newest first</small></span><span class=\"c\">" + dots(h) + '</span><span class="c">' + dots(a) + "</span></div>";
+};
+
+/* d. recent matches */
+function recentBlock(name, list, t) {
+  var l = list.slice(0, N_LAST), n = l.length;
+  function over(x) { return l.filter(function (m) { var s = sp(m.score); return s[0] + s[1] > x; }).length; }
+  var bts = l.filter(function (m) { var s = sp(m.score); return s[0] > 0 && s[1] > 0; }).length;
+  return '<div class="tb"><h3>' + esc(name) + "</h3>" + bar(over(1.5), n, "Over 1.5", "Under 1.5") + bar(over(2.5), n, "Over 2.5", "Under 2.5") + bar(over(3.5), n, "Over 3.5", "Under 3.5") + bar(bts, n, "Both teams scored: Yes", "No") + "</div>";
+}
+BUILD.recent = function (d) {
+  return "<h2>Recent matches</h2><p class=\"sub\">Last " + N_LAST + " matches of each team</p>" + recentBlock(d.home, d.form.home, d.home) + recentBlock(d.away, d.form.away, d.away);
+};
+
+/* e. last matches of each team */
+function lastBlock(side, d) {
+  var t = side === "h" ? d.home : d.away, all = side === "h" ? d.form.home : d.form.away;
+  var comps = ["All"]; all.forEach(function (m) { if (comps.indexOf(m.comp) < 0) comps.push(m.comp); });
+  var cur = comps.indexOf(S.comp[side]) < 0 ? "All" : S.comp[side];
+  var list = all.filter(function (m) { return cur === "All" || m.comp === cur; });
+  var shown = S.all[side] ? list : list.slice(0, SHOW_FIRST), w = 0, dd = 0, l = 0;
+  var rows = shown.map(function (m) {
+    var p = pv(m, t); if (p.res === "W") w++; else if (p.res === "D") dd++; else l++;
+    var nm = function (x) { return x === t ? "<em>" + esc(x) + "</em>" : esc(x); };
+    return '<div class="fm"><span class="dt">' + esc(shortDate(m.date)) + '</span><span class="tt">' + nm(m.home) + " " + esc(m.score.replace("-", " - ")) + " " + nm(m.away) + "<small>" + (m.ht ? "Half-time " + esc(m.ht) + " &middot; " : "") + esc(m.comp) + '</small></span><span class="ch ' + p.res + '">' + p.res + "</span></div>";
+  }).join("");
+  var n = shown.length;
+  return '<div class="tb"><div class="fh"><h3>' + esc(t) + '</h3><select data-comp="' + side + '" aria-label="Competition for ' + esc(t) + '">' +
+    comps.map(function (c) { return '<option value="' + esc(c) + '"' + (c === cur ? " selected" : "") + ">" + (c === "All" ? "All competitions" : esc(c)) + "</option>"; }).join("") + "</select></div>" +
+    (n ? '<div class="pills"><span class="pill w">Win ' + pct(w, n) + '%</span><span class="pill d">Draw ' + pct(dd, n) + '%</span><span class="pill l">Lost ' + pct(l, n) + "%</span></div>" + rows : '<div class="msg">No matches in this competition.</div>') +
+    (list.length > SHOW_FIRST ? '<button class="va" type="button" data-all="' + side + '">' + (S.all[side] ? "Show less" : "View all (" + list.length + ")") + "</button>" : "") + "</div>";
+}
+BUILD.last = function (d) { return "<h2>Last matches</h2>" + lastBlock("h", d) + lastBlock("a", d); };
+
+/* f. league table */
+BUILD.table = function (d) {
+  var z = d.zones || { qual: 4, play: 2, rel: 3 }, t = d.table || [], n = t.length;
+  if (!n) return "<h2>League table</h2><div class=\"msg\">No table for this league.</div>";
+  var rows = t.map(function (r, i) {
+    var cls = i < z.qual ? "q" : (i < z.qual + z.play ? "p" : (i >= n - z.rel ? "r" : "")), gd = r.gf - r.ga;
+    return '<div class="tr ' + cls + (r.team === d.home || r.team === d.away ? " me" : "") + '"><span><span class="ps">' + (i + 1) + '</span></span><span class="tn">' + esc(r.team) + "</span><span>" + r.p + "</span><span>" + r.w + "</span><span>" + r.d + "</span><span>" + r.l + "</span><span>" + (gd > 0 ? "+" : "") + gd + "</span><b>" + r.pts + "</b></div>";
+  }).join("");
+  return "<h2>League table</h2><p class=\"sub\">" + esc(d.league) + "</p>" +
+    '<div class="lgd"><span class="q">Qualification (1-' + z.qual + ')</span><span class="p">Playoff (' + (z.qual + 1) + "-" + (z.qual + z.play) + ')</span><span class="r">Relegation (last ' + z.rel + ")</span></div>" +
+    '<div class="tr hd"><span>#</span><span class="tn">Team</span><span>P</span><span>W</span><span>D</span><span>L</span><span>GD</span><span>Pts</span></div>' + rows;
+};
+
+/* g. other picks and league record */
+BUILD.picks = function (d) {
+  var body;
+  if (!d.pick) body = '<div class="np" style="margin-top:0">No pick passed for this match, so there are no other picks.</div>';
+  else if (!(d.others || []).length) body = '<div class="np" style="margin-top:0">No other picks passed for this match.</div>';
+  else body = d.others.map(function (o) { return pickBlock(o, d.status, false); }).join("");
+  var r = d.leagueRecord || { won: 0, total: 0 };
+  var rec = r.total ? esc(d.league) + ", last 30 days: <b>" + r.won + " of " + r.total + " picks won (" + pct(r.won, r.total) + "%)</b>. Every pick is saved before kickoff and losses are shown." : "No finished picks in " + esc(d.league) + " yet.";
+  return "<h2>Other picks that passed</h2>" + body.replace("margin-top:12px", "margin-top:0") + '<div class="rec">' + rec + "</div>";
+};
+
+/* h. share */
+BUILD.share = function () { return '<button class="share" type="button" data-share="1">Share this match</button>'; };
+
+var ORDER = ["a", "h2h", "stats", "recent", "last", "table", "picks", "share"];
+function paint(k) { var e = el("s-" + k); if (e) e.innerHTML = BUILD[k](S.d); }
+function render(d) {
+  S.d = d; document.title = d.home + " vs " + d.away + " | BetOracle";
+  el("app").innerHTML = ORDER.map(function (k, i) { return '<section class="card" id="s-' + k + '" style="--i:' + i + '"></section>'; }).join("");
+  ORDER.forEach(paint);
+}
+
+/* ---------- actions ---------- */
+function toast(t) { var e = el("toast"); e.textContent = t; e.classList.add("on"); setTimeout(function () { e.classList.remove("on"); }, 2200); }
+function share() {
+  var d = S.d, url = location.href, text = "BetOracle: " + d.home + " vs " + d.away + (d.pick ? ". Pick: " + d.pick.label : "");
+  if (navigator.share) navigator.share({ title: "BetOracle", text: text, url: url }).catch(function () {});
+  else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text + " " + url).then(function () { toast("Link copied"); }, function () { toast("Could not copy the link"); });
+  else toast("Copy the link from the address bar");
+}
+el("app").addEventListener("click", function (e) {
+  var b = e.target.closest("button"); if (!b || !S.d) return;
+  if (b.hasAttribute("data-mode")) { S.mode = b.getAttribute("data-mode"); paint("stats"); }
+  else if (b.hasAttribute("data-all")) { var s = b.getAttribute("data-all"); S.all[s] = !S.all[s]; paint("last"); }
+  else if (b.hasAttribute("data-share")) share();
+});
+el("app").addEventListener("change", function (e) {
+  var s = e.target.closest("select[data-comp]"); if (!s || !S.d) return;
+  S.comp[s.getAttribute("data-comp")] = s.value; paint("last");
+});
+
+var MID = new URLSearchParams(location.search).get("id");
+function fail() { el("app").innerHTML = '<div class="msg">We could not find this match.<br><br><a href="index.html" style="color:var(--red);font-weight:700">Back to all matches</a></div>'; }
+if (!MID) fail(); else load(MID).then(render).catch(fail);
+</script>
+</body>
+</html>
