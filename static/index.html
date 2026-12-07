@@ -1,1 +1,364 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1e3f" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme:dark)">
+<title>BetOracle: every match, every league, every day</title>
+<link rel="icon" id="fav" href="data:,">
+<style>
+:root{--navy:#0b1e3f;--red:#e63b2e;--bg:#fff;--sf:#fff;--mut:#f1f3f7;--tx:#162036;--t2:#5f6b82;--bd:#e3e7ef;--ok:#14733f;--okb:#e2f4ea;--no:#c0332a;--gd:#1c4fa0;--gdb:#e6eefb;--wn:#7a5200;--wnb:#fff1cf;--okf:#14733f;--nof:#c0332a;--vdf:#5f6b82;--chip:#0b1e3f;--bd2:#c3cbdd}
+@media (prefers-color-scheme:dark){:root{--navy:#050505;--bg:#000;--sf:#0d0d0d;--mut:#1a1a1a;--tx:#f2f2f2;--t2:#9a9a9a;--bd:#262626;--ok:#5fd49a;--okb:#0f2e22;--no:#ff7a70;--gd:#9cc0ff;--gdb:#13213f;--wn:#ffd479;--wnb:#33270a;--chip:#e63b2e;--bd2:#3a3a3a}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+.top{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;border-bottom:1px solid rgba(255,255,255,.06)}
+.in{max-width:680px;margin:0 auto;padding:0 12px}
+.bar{display:flex;align-items:center;gap:10px;height:52px}
+.logo{width:34px;height:34px;border-radius:8px;display:block}
+.name{font-weight:700;font-size:19px;letter-spacing:-.2px;flex:1}
+.lb{height:34px;padding:0 14px;border:1px solid rgba(255,255,255,.35);border-radius:17px;background:transparent;color:#fff;font-weight:600;cursor:pointer}
+.dates{position:relative;display:flex;gap:6px;overflow-x:auto;padding:0 0 10px;scrollbar-width:none}
+.dates::-webkit-scrollbar{display:none}
+.d{flex:0 0 auto;width:62px;padding:5px 0;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;text-align:center;cursor:pointer}
+.d small{display:block;font-size:11px;opacity:.75}
+.d b{font-size:17px}
+.d.on{background:var(--red)}
+.d.on small{opacity:1}
+.cal{flex:0 0 auto;width:54px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font-size:12px;padding:0 2px}
+.tools{max-width:680px;margin:0 auto;padding:8px 12px 0}
+.tools input{width:100%;height:42px;padding:0 14px;border:2px solid var(--bd2);border-radius:21px;background:var(--sf);transition:border-color .2s}
+.tools input:focus{outline:none;border-color:var(--red)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.c{flex:0 0 auto;height:32px;padding:0 14px;border:1px solid var(--bd);border-radius:16px;background:var(--sf);cursor:pointer}
+.c.on{background:var(--chip);border-color:var(--chip);color:#fff}
+main{max-width:680px;margin:0 auto;padding:6px 12px 40px}
+h1{font-size:19px;margin:10px 0 0;letter-spacing:-.2px}
+.sub{margin:0 0 8px;font-size:13px;color:var(--t2)}
+.clr{height:30px;margin:0 0 8px;padding:0 12px;border:1px solid var(--red);border-radius:15px;background:transparent;color:var(--red);font-weight:600;cursor:pointer}
+.clr[hidden]{display:none}
+.lg{margin:0 0 10px;background:var(--sf);border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+.lh{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border:0;background:transparent;text-align:left;cursor:pointer}
+.lh i{flex:1;font-style:normal}
+.lh small{display:block;font-size:12px;color:var(--t2)}
+.lh b{font-size:15px}
+.n{font-size:12px;color:var(--t2);background:var(--mut);padding:1px 8px;border-radius:10px}
+.ar{font-size:12px;color:var(--t2);transition:transform .15s}
+.lg.cl .ar{transform:rotate(-90deg)}
+.ms{display:grid;grid-template-rows:1fr;transition:grid-template-rows .28s ease}
+.ms>div{overflow:hidden;min-height:0;transition:visibility .28s}
+.lg.cl .ms{grid-template-rows:0fr}
+.lg.cl .ms>div{visibility:hidden}
+.m{display:block;padding:10px 12px;border-top:1px solid var(--bd);color:inherit;text-decoration:none}
+.m:active{background:var(--mut)}
+.mt{display:grid;grid-template-columns:64px 1fr 22px;gap:8px;align-items:center}
+.tm{font-weight:600;font-size:14px;line-height:1.2}
+.tg{display:block;font-size:11px;color:var(--t2);font-weight:500}
+.tg.live{color:var(--red);font-weight:700}
+.tg.pp{color:var(--wn)}
+.tn div{font-weight:500}
+.sc{text-align:right;font-weight:700}
+.pk{margin-top:8px;padding:6px 10px;border-left:3px solid var(--t2);background:var(--mut);border-radius:0 8px 8px 0}
+.pk.strong{border-color:var(--ok)}
+.pk.good{border-color:var(--gd)}
+.pk.risky{border-color:var(--wn)}
+.pr{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pr b{font-size:14px}
+.bg,.rs{font-size:11px;font-weight:600;padding:1px 8px;border-radius:10px;white-space:nowrap}
+.bg.strong{background:var(--okb);color:var(--ok)}
+.bg.good{background:var(--gdb);color:var(--gd)}
+.bg.risky{background:var(--wnb);color:var(--wn)}
+.rs{margin-left:auto;color:#fff}
+.rs.won{background:var(--okf)}
+.rs.lost{background:var(--nof)}
+.rs.void{background:var(--vdf)}
+.why{margin:2px 0 0;font-size:13px;color:var(--t2)}
+.pk.vd b{text-decoration:line-through;color:var(--t2)}
+.np{margin-top:6px;font-size:12px;color:var(--t2)}
+.msg{padding:30px 10px;text-align:center;color:var(--t2)}
+.ft{position:sticky;bottom:0;z-index:4;margin:20px -12px -40px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));font-size:12px;color:var(--t2);text-align:center;background:var(--bg);border-top:1px solid var(--bd)}
+.dr{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;transform:translateY(100%);visibility:hidden;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility .32s}
+.dr.open{transform:none;visibility:visible}
+.dh{position:sticky;top:0;background:var(--navy);color:#fff;padding:10px 12px}
+.dh div{max-width:680px;margin:0 auto;display:flex;gap:8px}
+.dh input{flex:1;min-width:0;height:40px;padding:0 14px;border:0;border-radius:20px;background:#fff;color:#162036}
+.dh button{height:40px;padding:0 14px;border:0;border-radius:20px;background:var(--red);color:#fff;font-weight:600;cursor:pointer}
+.db{max-width:680px;margin:0 auto;padding:6px 12px 40px}
+.all{display:block;width:100%;margin:8px 0;padding:12px;border:1px solid var(--bd);border-radius:12px;background:var(--sf);text-align:left;font-weight:600;cursor:pointer}
+.ct{margin:14px 0 4px;font-size:12px;font-weight:700;color:var(--t2)}
+.li{display:flex;justify-content:space-between;width:100%;padding:11px 12px;border:0;border-bottom:1px solid var(--bd);background:var(--sf);text-align:left;cursor:pointer}
+.li.z span:last-child{opacity:.45}
+.li.on{border-left:3px solid var(--red)}
+
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.5);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(230,59,46,.65)}100%{box-shadow:0 0 0 7px rgba(230,59,46,0)}}
+@keyframes shim{to{background-position:-200% 0}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+#list.enter .lg{animation:rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 55ms)}
+#list.enter .rs{animation:pop .5s .4s cubic-bezier(.2,.8,.2,1) both}
+.tg.live::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
+.sk{height:128px;margin:0 0 10px;border-radius:12px;border:1px solid var(--bd);background:linear-gradient(90deg,var(--sf) 25%,var(--mut) 50%,var(--sf) 75%);background-size:200% 100%;animation:shim 1.2s linear infinite}
+.d,.c,.lb,.li,.all,.clr,.m{transition:background .2s,transform .12s,border-color .2s}
+.d:active,.c:active,.lb:active,.clr:active{transform:scale(.94)}
+.m:active{transform:scale(.985)}
+.msg{animation:fade .3s}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top"><div class="in">
+  <div class="bar">
+    <img class="logo" id="logo" alt="BetOracle logo" src="data:,">
+    <div class="name">BetOracle</div>
+    <button class="lb" id="openLg" type="button">Leagues</button>
+  </div>
+  <div class="dates" id="dates" role="group" aria-label="Pick a day"></div>
+</div></div>
+
+<div class="tools">
+  <input id="q" type="search" placeholder="Search team or league" aria-label="Search team or league">
+  <div class="chips" id="chips" role="group" aria-label="Filter by status"></div>
+</div>
+
+<main>
+  <h1 id="title">Matches</h1>
+  <p class="sub" id="count"></p>
+  <button class="clr" id="clr" type="button" hidden>Show all leagues</button>
+  <div id="list"><div class="msg">Loading matches</div></div>
+  <p class="ft">Picks come from team form and head-to-head stats. No odds and no booking codes. Bet responsibly, 18+ only.</p>
+</main>
+
+<div class="dr" id="dr" role="dialog" aria-label="All leagues">
+  <div class="dh"><div><input id="lq" type="search" placeholder="Search all leagues and countries" aria-label="Search leagues"><button id="closeLg" type="button">Close</button></div></div>
+  <div class="db" id="db"></div>
+</div>
+
+<script>
+/* STAGE 1: sample data. Later set USE_SAMPLE = false and the page reads
+   /api/matches?date=YYYY-MM-DD, which must return:
+   { record:{won,total}, leagues:[{country,name}] (every league, even with no matches that day),
+     matches:[ { id, country, league, time:"HH:MM" (Nigeria time), home, away,
+       status:"scheduled|live|finished|postponed", score:"2-1" or null,
+       pick:{ label, level:"strong|good|risky", reason, result:"won|lost|void|null" } or null } ] }
+   Cancelled matches must be sent with status "postponed". */
+var USE_SAMPLE = false;
+var MAX_AHEAD = 60; /* calendar can pick up to this many days ahead; set it to how far your API has fixtures */
+
+/* BO logo, used for the header and the browser tab icon */
+var LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwICQcKDgwPDg4MDQ0PERYTDxAVEQ0NExoTFRcYGRkZDxIbHRsYHRYYGRj/2wBDAQQEBAYFBgsGBgsYEA0QGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBj/wAARCABgAGADASIAAhEBAxEB/8QAHAABAAIDAAMAAAAAAAAAAAAAAAcIBQYJAQIE/8QAOxAAAQMDAgMEBggFBQAAAAAAAQIDBAAFEQYHCBIhEzFRYRQiQVJxgRUWGGKClaHRF1VWkaIyU3KSwv/EABsBAQACAwEBAAAAAAAAAAAAAAAEBQIDBgcI/8QALREAAQMDAgMIAQUAAAAAAAAAAQACAwQFESExBhKBExQiQVFxsfBhI0JikaH/2gAMAwEAAhEDEQA/AL/UpSiJSlKIlKUoiUpSiJSlKIlKUoiUpSiJSq8cXO8uptoNtrG/o2bHiXm53ItBx9hL4DCG1Kc9VXTOS2M+dVA+2jxBf1Pavyhj9qkR0r5G8wWl87WHBXUalcufto8QX9T2r8oY/atj0lx2bt2i8NL1VCsmo7eVDtmUxvQ3uXPXkWg8oP8AySR8KzNFKsRUsXSOla/ofWdk3B29tWstOvKdttyYDzRWOVaeuFIUPYpKgUkeINR/uJxAac0fLetFlZF8uzZKXEtucrDCvBa+uSPdTnzIqvnmZAOaU4Vrb7dU3GUQ0rC4/dSdh1UwUqm03iQ3Mkyy7HkWqE3noy1DCwB4ZWSTU5bKbg6u13p6fctTQIDEOMoNNTmQprtlAZXlJJGEjGVA95xjoah090hnf2bM59le3Tg+vttN3qct5RjY669BnplSvSvRp1t5lDzLiXG1pCkrQchQPUEH2iverFcqlKUPdRFzw4/tS/SG8+m9LtO8zdqtSpLifdcfcP8A5ZT/AHqBtldAMbob8ad0PLckNQ57yzKcjEJcQy22pxZSSCAcJxkg99ZriY1L9auK/W1xS4FtMT/o9og9OWOhLPT8SFH51idmN1X9m9y/rnE0/FvUlMN2I0zJfUylvtCnKwUgknCSMfeNXkbS2EBu+FWuIMmTsrfay4FNr7Vt9ebraNUaojTYcJ6S05LfZdZCkIKvXSG0kp6dcEGufyVczaVnplIV8OlWa3M41debhbdXDSETTlr0/HuLRjy5MeQ4+8plXRSE8wATzDoTgnBIGO+tK2C2Qkbraifu9ynQImlLGRKu/M+kyHWkeuppDIPMAoDl5yAkZOCSMVhE58TC6YrNzRK8MiGpU66B1pf9u+D/AE5oWOt2FeLsH7m8vOHIkN91Smkj3VuJ9fxCVA96hjTokSVPnMwoMZ2TJeWENMsoK1rUe4ADqTX03u7yL/qObeZKUpclul3s0jCW0n/ShI9iUpCUgeAFWb4bdAxbfpT68z2Ern3AqREUoZ7FgHlJT4FZByfADxNecyOfdasnOB8BfQcbafhCzgluX6Z/k8/n0GvQepUSxOH7c59yEZFlaisyHUIWtUltSo6Seq1pB7gOuBk1KG9GpLftxtVb9sdLr7J+TH7JxST6zcbuUon3nFZH/fyqwnsqg+5smVJ3h1IZk12Ytq4OsJddVk8iFFKU/AAAfKpVZAy3wnss5dpk+iobDcajieuaa3AZD4g0A4J2Gck7fdyrJcNmp371tY7Z5bhW7Z3/AEdsn/ZUOZA+XrJHkBUzVXLhRacEDVT5z2anYyB5kJcJ/RQqxtWtseX0zC77hcZxdAyC7zsj2yD1IBP+lKx1/u0ew6VuV8lYDECK7LcJ91tBWf0TWRqFOLLUv1Z4R9XOodLb89hFsawe8vuJQr/ArPyqwY3mcGrmnHAJXKubOkXS5ybpKUVPy3lyXVHvKlqK1fqo1YHZPhMvm8+2atZx9Xw7JHMx2I0w/CW+pwN8oK8haQBzEjH3TVeOmfKrq7J8Xu1+1mxOntDy9OaofmQGVelPRmGC248txTiykl0EjKvaB3Vd1BeG/p7quiDS7xqNd5eEHVe0W27+tzqm2Xy3RXG0S0NR1x3WgtYQlYClKChzKSD1BGc9etazw3ICdbawlJJDzGkJ5RjofWWyhX+K1VvnEfxaMbv6IRojSdgm2qzOPokTJNwWjtpHIeZDYQgkJSFYUSSSSkDoM5j/AIYBLl8R1usEeI/IZvkCbaZQZTzFpp1hWXT91CktqJ8vHFRpmyvpXtfuQfhTaGWKGthk/a1zSeh1UgK7zj5VfvbX0b+D2mPQ+XsfouPjl8ezGf1zVDJ8CZa7pIttwZUxLiuKZebUMFK0nBH96lTbffm86C04LBKtTd3t7RUYwU+WXGMnJTnBBTkk4xkZPWvOrVVMppXdroCvfuM7NUXejj7n4i05xkDII8idFbDVWo7fpPR8/UFycCY8RouYz1WruSgeajgD41z7nzX7jdJVxlqy/JdW+6r7ylFR/Umty3E3W1LuPKbRci3DtzKuZm3xySgK7uZRPVase09B7AKzuyu1UnXOpG7xdIyk6dhOBTqlDAlrHUNJ8R7x8Oneem2tqDcJmxQjQfc+yicP2tnDFBLV17gHHfHljZo9ST90yp+2D0s7pnZuGuU0W5dzWZ7qVDBSFgBAP4Ak/M1J9eEpCUhKQAB0AFea6eGIRRtjHkvHa+sfW1MlTJu4k/35dEqvXFttnuJuxtxY9L6DhQpCG7kZs30qWmOAENqS2Bkdeqyfw1YWlb2PLHBwUJzQ4YK5f/Yn3+/klj/Nm/2p9iff7+SWP82b/auoFKld+kWnuzFzZsHAjvHc5qU3ufpuxxs+u4qUqUvH3UISAT8VCrk7IcPOi9kLS8q0F26X2WgIl3mWkBxxIOezbSOjbeevKMknBJOBiXaVqkqZJBgnRZshazUKJ909j7Vr+Sb1bpSbXfOUJU8UczUgAYAcSOuR3BQ646EHpiD3eG7cxuWWkMWh1GcB5M3CT54Kc/pVyKVT1FrgndzuGD+F19s4yuVvhEEbg5o2DhnHsdCq6aN4YGI8tuZre7olpSQfQIHMlCvJbhwojySB8asHAgQrXbWbfborMWKwgIaZZSEpQkewAd1fRSpFPSRU4xGMKqul7rLo8Oqn5xsNgPYD53SlKVJVUlKUoiUpSiJSlKIlKUoiUpSiJSlKIv/Z";
+var $ = function (s) { return document.querySelector(s); };
+$("#logo").src = LOGO;
+$("#fav").href = LOGO;
+
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function pad(n) { return String(n).padStart(2, "0"); }
+function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function parse(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function hash(s) { var x = 0; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x; }
+
+/* Current date and time in Nigeria (WAT), whatever the phone's own time zone is */
+function wat() {
+  var o = {};
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date()).forEach(function (x) { o[x.type] = x.value; });
+  return { date: o.year + "-" + o.month + "-" + o.day, min: (+o.hour) * 60 + (+o.minute) };
+}
+
+var TODAY = wat().date;
+var S = { date: TODAY, q: "", lg: "", st: "all", data: null, shut: {} };
+
+/* ---------- sample data (stage 1 only) ---------- */
+var LG = [
+ ["England","Premier League","Arsenal,Chelsea,Liverpool,Man City"],["England","Championship","Leeds,Sunderland,Norwich,Burnley"],
+ ["England","Women's Super League","Arsenal W,Chelsea W,Man City W,Liverpool W"],["Spain","La Liga","Barcelona,Atletico Madrid,Real Betis,Sevilla"],
+ ["Spain","La Liga 2","Burgos,Cadiz,Malaga,Elche"],["Italy","Serie A","Inter,Napoli,Roma,Lazio"],["Italy","Serie B","Parma,Como,Venezia,Palermo"],
+ ["Germany","Bundesliga","Bayern,Dortmund,Leverkusen,Stuttgart"],["Germany","2. Bundesliga","Hamburg,Schalke,Hannover,Koln"],
+ ["France","Ligue 1","PSG,Marseille,Lyon,Monaco"],["France","Ligue 2","Metz,Lorient,Caen,Guingamp"],["Netherlands","Eredivisie","Ajax,FC Utrecht,PSV,Feyenoord"],
+ ["Portugal","Primeira Liga","Benfica,Porto,Sporting,Braga"],["Turkey","Super Lig","Galatasaray,Fenerbahce,Besiktas,Trabzonspor"],
+ ["Belgium","Pro League","Club Brugge,Anderlecht,Genk,Gent"],["Scotland","Premiership","Celtic,Rangers,Hearts,Aberdeen"],
+ ["Nigeria","NPFL","Enyimba,Rangers Intl,Remo Stars,Rivers United"],["Ghana","Premier League","Hearts of Oak,Asante Kotoko,Aduana,Medeama"],
+ ["South Africa","Premiership","Sundowns,Pirates,Chiefs,Stellenbosch"],["Egypt","Premier League","Al Ahly,Zamalek,Pyramids,Ismaily"],
+ ["Morocco","Botola Pro","Wydad,Raja,FAR Rabat,RS Berkane"],["Saudi Arabia","Pro League","Al Hilal,Al Nassr,Al Ahli,Al Shabab"],
+ ["Brazil","Serie A","Flamengo,Palmeiras,Corinthians,Santos"],["Argentina","Liga Profesional","River Plate,Boca Juniors,Racing,Independiente"],
+ ["USA","MLS","Inter Miami,LA Galaxy,Seattle,Austin"],["Mexico","Liga MX","Cruz Azul,Toluca,America,Tigres"],["Japan","J1 League","Vissel Kobe,Urawa,Kawasaki,Yokohama"],
+ ["Australia","A-League","Wellington Phoenix,Adelaide United,Sydney FC,Melbourne City"],["Europe","Champions League","Barcelona,Bayern,Inter,Liverpool"],
+ ["Europe","Europa League","Roma,Lyon,Porto,Ajax"],["Asia","AFC Champions League Elite","Al Wasl,Al Ittihad,Al Hilal,Pohang"],
+ ["Africa","CAF Champions League","Al Ahly,Wydad,Sundowns,Enyimba"],["World","Club Friendlies","Brentford,Lens,Genk,Basel"]
+];
+var PK = [
+ /* goals */
+ ["Over 0.5 goals","strong","Almost every recent match of both teams had at least one goal."],
+ ["Over 1.5 goals","strong","Both teams play games with 2+ goals almost every week."],
+ ["Over 2.5 goals","good","Both teams had 3+ goals in most of their last 10 matches."],
+ ["Under 4.5 goals","strong","Almost no recent match of either team had 5 goals or more."],
+ /* both teams to score */
+ ["GG (both teams to score)","good","Home team to score 0.5+ and away team to score 0.5+: both scored in most of their last 10 matches."],
+ ["NG (one team fails to score)","good","At least one of the two teams often fails to score."],
+ /* team goals */
+ ["Home team over 0.5 goals","strong","The home team scored in almost every recent home game."],
+ ["Away team over 0.5 goals","good","The away team scored in most of its recent away games."],
+ ["Home team over 1.5 goals","risky","The home team often scores 2+ goals at home."],
+ ["Away team over 1.5 goals","risky","The away team often scores 2+ goals on the road."],
+ /* match result */
+ ["Home win","good","The home side won most of its recent home games."],
+ ["Away win","risky","The away side won most of its recent away games."],
+ ["Home or draw","good","The home side did not lose most of its recent home games."],
+ ["Away or draw","good","The away side rarely loses on the road."],
+ ["Home or away (no draw)","good","Both teams win most games, and few of their matches end level."],
+ ["Draw no bet: Home","good","The home side is stronger, and the stake is returned if the game is a draw."],
+ ["Draw no bet: Away","risky","The away side is stronger, and the stake is returned if the game is a draw."],
+ ["Draw","risky","Both teams draw often and score little against each other."],
+ /* handicap */
+ ["Home +1 handicap","strong","The home side has not lost by 2 or more goals in its recent home games."],
+ ["Home +2 handicap","strong","The home side has not lost by 3 or more goals in its recent home games."],
+ ["Away +1 handicap","good","The away side has not lost by 2 or more goals in its recent away games."],
+ ["Away +2 handicap","strong","The away side has not lost by 3 or more goals in its recent matches."],
+ ["Home -1 handicap","risky","The home side often wins by 2 or more goals at home."],
+ ["Away -1 handicap","risky","The away side often wins by 2 or more goals on the road."],
+ /* halves */
+ ["Home to win either half","risky","Home team to score 0.5+, and the away team is weak on the road."],
+ ["Away to win either half","risky","Away team to score 0.5+, and the home team is weak at home."],
+ ["1st half over 0.5 goals","good","Home team and away team both scored in the first half in most of their last 10 matches."],
+ ["2nd half over 0.5 goals","strong","Almost every recent match of both teams had a goal after half-time."],
+ /* UP markets */
+ ["Home to win 1UP","good","The home side often takes a one-goal lead during the match."],
+ ["Home to win 2UP","risky","The home side often goes two goals up during the match."],
+ ["Away to win 1UP","good","The away side often takes a one-goal lead during the match."],
+ ["Away to win 2UP","risky","The away side often goes two goals up during the match."],
+ /* goals in a row */
+ ["Any team to score 3+ goals in a row: Yes","risky","Both teams have conceded runs of goals in recent matches."],
+ ["Any team to score 3+ goals in a row: No","good","Neither team has scored three in a row in its recent matches."]
+];
+function sample(date) {
+  var nowMin = wat().min, list = [];
+  LG.forEach(function (L, li) {
+    if (hash(date + L[1]) % 5 === 0) return;
+    var t = L[2].split(",");
+    for (var k = 0; k < 2; k++) {
+      var id = date + "-" + li + k, r = hash(id), hh = 12 + r % 10, mm = [0, 15, 30, 45][(r >>> 4) % 4], mins = hh * 60 + mm, st, sc = null;
+      if (r % 17 === 0) st = "postponed";
+      else if (date < TODAY) st = "finished";
+      else if (date > TODAY) st = "scheduled";
+      else st = mins < nowMin - 110 ? "finished" : (mins <= nowMin ? "live" : "scheduled");
+      if (st === "finished" || st === "live") sc = (r % 4) + "-" + ((r >>> 3) % 3);
+      var p = r % 9 === 0 ? null : PK[r % PK.length], res = null;
+      if (p) res = st === "postponed" ? "void" : (st === "finished" ? ((r % 100) < 66 ? "won" : "lost") : null);
+      list.push({ id: id, country: L[0], league: L[1], time: pad(hh) + ":" + pad(mm), home: t[k * 2], away: t[k * 2 + 1], status: st, score: sc,
+                  pick: p ? { label: p[0], level: p[1], reason: p[2], result: res } : null });
+    }
+  });
+  return Promise.resolve({ record: { won: 41, total: 62 }, leagues: LG.map(function (L) { return { country: L[0], name: L[1] }; }), matches: list });
+}
+function load(date) {
+  if (USE_SAMPLE) return sample(date);
+  return fetch("/api/matches?date=" + encodeURIComponent(date)).then(function (r) { if (!r.ok) throw new Error("bad"); return r.json(); });
+}
+
+/* ---------- date strip and status chips ---------- */
+function buildDates() {
+  var box = $("#dates"), keep = box.scrollLeft, h = "", base = parse(TODAY);
+  for (var i = 0; i < 14; i++) {
+    var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i), ds = iso(d);
+    var wk = i === 0 ? "Today" : (i === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", { weekday: "short" }));
+    h += '<button class="d' + (ds === S.date ? " on" : "") + '" type="button" data-d="' + ds + '"><small>' + wk + "</small><b>" + d.getDate() + "</b></button>";
+  }
+  var last = new Date(base.getFullYear(), base.getMonth(), base.getDate() + MAX_AHEAD);
+  h += '<input class="cal" id="cal" type="date" aria-label="Pick any date" max="' + iso(last) + '" value="' + S.date + '">';
+  box.innerHTML = h;
+  box.scrollLeft = keep;
+  var on = box.querySelector(".d.on");
+  if (on && (on.offsetLeft < keep || on.offsetLeft + on.offsetWidth > keep + box.clientWidth)) box.scrollLeft = on.offsetLeft - 6;
+}
+var STS = [["all", "All"], ["live", "Live"], ["scheduled", "Scheduled"], ["finished", "Finished"], ["postponed", "Postponed"]];
+function buildChips() {
+  $("#chips").innerHTML = STS.map(function (s) { return '<button class="c' + (S.st === s[0] ? " on" : "") + '" type="button" data-s="' + s[0] + '">' + s[1] + "</button>"; }).join("");
+}
+
+/* ---------- match list ---------- */
+var LV = { strong: "Strong", good: "Good", risky: "Risky" };
+function pickHtml(m) {
+  var p = m.pick;
+  if (!p) return '<div class="np">No pick: nothing passed the stats checks</div>';
+  if (m.status === "postponed") return '<div class="pk vd"><div class="pr"><b>' + esc(p.label) + '</b><span class="rs void">Void</span></div></div>';
+  var rs = p.result === "won" ? '<span class="rs won">&#10003; Won</span>' : (p.result === "lost" ? '<span class="rs lost">&#10007; Lost</span>' : "");
+  return '<div class="pk ' + esc(p.level) + '"><div class="pr"><b>' + esc(p.label) + '</b><span class="bg ' + esc(p.level) + '">' + (LV[p.level] || "") + "</span>" + rs + '</div><p class="why">' + esc(p.reason) + "</p></div>";
+}
+function rowHtml(m) {
+  var tg = m.status === "live" ? '<span class="tg live">LIVE</span>'
+    : m.status === "finished" ? '<span class="tg">Finished</span>'
+    : m.status === "postponed" ? '<span class="tg pp">Postponed</span>'
+    : '<span class="tg">Scheduled</span>';
+  var sc = m.score ? m.score.split("-") : null;
+  return '<a class="m" href="match.html?id=' + encodeURIComponent(m.id) + '"><div class="mt"><div><div class="tm">' + esc(m.time) + "</div>" + tg + '</div><div class="tn"><div>' + esc(m.home) + "</div><div>" + esc(m.away) + '</div></div><div class="sc">' + (sc ? "<div>" + esc(sc[0]) + "</div><div>" + esc(sc[1]) + "</div>" : "") + "</div></div>" + pickHtml(m) + "</a>";
+}
+function render() {
+  var d = S.data; if (!d) return;
+  var q = S.q.trim().toLowerCase();
+  var shown = (d.matches || []).filter(function (m) {
+    if (S.lg && (m.country + "|" + m.league) !== S.lg) return false;
+    if (S.st !== "all" && m.status !== S.st) return false;
+    return !q || (m.home + " " + m.away + " " + m.league + " " + m.country).toLowerCase().indexOf(q) >= 0;
+  });
+  var lgName = S.lg ? S.lg.split("|")[1] : "";
+  $("#openLg").textContent = S.lg ? "Leagues \u25CF" : "Leagues";
+  $("#clr").hidden = !S.lg;
+  $("#title").textContent = (lgName ? lgName + ": " : "") + parse(S.date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  var nl = new Set(shown.map(function (m) { return m.country + m.league; })).size;
+  $("#count").textContent = shown.length + (shown.length === 1 ? " match" : " matches") + " in " + nl + (nl === 1 ? " league" : " leagues") + ". Times are Nigeria time (WAT).";
+  if (!shown.length) { $("#list").innerHTML = '<div class="msg">No matches found. Try another day, a different filter, or all leagues.</div>'; return; }
+  var g = {}, order = [];
+  shown.forEach(function (m) { var k = m.country + "|" + m.league; if (!g[k]) { g[k] = []; order.push(k); } g[k].push(m); });
+  order.sort();
+  $("#list").innerHTML = order.map(function (k, ix) {
+    var a = g[k].sort(function (x, y) { return x.time < y.time ? -1 : 1; }), shut = S.shut[k];
+    return '<section class="lg' + (shut ? " cl" : "") + '" style="--i:' + Math.min(ix, 10) + '"><button class="lh" type="button" aria-expanded="' + !shut + '" data-k="' + esc(k) + '"><i><small>' + esc(a[0].country) + "</small><b>" + esc(a[0].league) + '</b></i><span class="n">' + a.length + '</span><span class="ar">&#9660;</span></button><div class="ms"><div>' + a.map(rowHtml).join("") + "</div></div></section>";
+  }).join("");
+  $("#list").classList.toggle("enter", !!S.anim); S.anim = false;
+}
+
+/* ---------- all leagues drawer ---------- */
+function drawer() {
+  var d = S.data || { matches: [], leagues: [] }, cnt = {}, seen = {}, all = [];
+  d.matches.forEach(function (m) { var k = m.country + "|" + m.league; cnt[k] = (cnt[k] || 0) + 1; });
+  (d.leagues || []).concat(d.matches.map(function (m) { return { country: m.country, name: m.league }; })).forEach(function (l) {
+    var k = l.country + "|" + l.name; if (!seen[k]) { seen[k] = 1; all.push({ k: k, c: l.country, n: l.name }); }
+  });
+  var q = $("#lq").value.trim().toLowerCase();
+  all = all.filter(function (l) { return !q || (l.c + " " + l.n).toLowerCase().indexOf(q) >= 0; });
+  all.sort(function (a, b) { return a.c === b.c ? (a.n < b.n ? -1 : 1) : (a.c < b.c ? -1 : 1); });
+  var h = '<button class="all" type="button" data-l="">All leagues (' + d.matches.length + " matches)</button>", cur = "";
+  all.forEach(function (l) {
+    if (l.c !== cur) { cur = l.c; h += '<div class="ct">' + esc(l.c) + "</div>"; }
+    h += '<button class="li' + (cnt[l.k] ? "" : " z") + (S.lg === l.k ? " on" : "") + '" type="button" data-l="' + esc(l.k) + '"><span>' + esc(l.n) + "</span><span>" + (cnt[l.k] || 0) + "</span></button>";
+  });
+  $("#db").innerHTML = h || '<div class="msg">No league found.</div>';
+}
+
+/* ---------- actions ---------- */
+var SKEL = '<div class="sk"></div><div class="sk"></div><div class="sk"></div>';
+function show(date) {
+  S.date = date; buildDates();
+  $("#list").innerHTML = SKEL; $("#list").classList.remove("enter");
+  load(date).then(function (d) { if (S.date === date) { S.data = d; S.anim = true; render(); } })
+    .catch(function () { $("#list").innerHTML = '<div class="msg">Could not load matches. Check your connection and try again.</div>'; });
+}
+$("#dates").addEventListener("click", function (e) { var b = e.target.closest("button[data-d]"); if (b) show(b.getAttribute("data-d")); });
+$("#dates").addEventListener("change", function (e) { if (e.target.id === "cal" && e.target.value) show(e.target.value); });
+$("#chips").addEventListener("click", function (e) { var b = e.target.closest("button[data-s]"); if (b) { S.st = b.getAttribute("data-s"); buildChips(); render(); } });
+$("#q").addEventListener("input", function (e) { S.q = e.target.value; render(); });
+$("#list").addEventListener("click", function (e) { var b = e.target.closest("button[data-k]"); if (b) { var k = b.getAttribute("data-k"); S.shut[k] = !S.shut[k]; b.parentNode.classList.toggle("cl", !!S.shut[k]); b.setAttribute("aria-expanded", String(!S.shut[k])); } });
+$("#clr").addEventListener("click", function () { S.lg = ""; render(); });
+$("#openLg").addEventListener("click", function () { $("#lq").value = ""; drawer(); $("#dr").classList.add("open"); });
+$("#closeLg").addEventListener("click", function () { $("#dr").classList.remove("open"); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape") $("#dr").classList.remove("open"); });
+$("#lq").addEventListener("input", drawer);
+$("#db").addEventListener("click", function (e) { var b = e.target.closest("button[data-l]"); if (b) { S.lg = b.getAttribute("data-l"); $("#dr").classList.remove("open"); render(); window.scrollTo(0, 0); } });
+buildChips(); show(TODAY);
+</script>
+</body>
+</html>
