@@ -170,9 +170,11 @@ def available(static_dir):
 
 def meta(m, static_dir):
     slug = comp_slug(m.get("country", ""), m.get("league", ""))
-    return {"cc": geo_code(m.get("geo")) or flag_code(m.get("country", "")), "abbr": abbr_for(slug, m.get("league", "")),
+    cc = geo_code(m.get("geo")) or flag_code(m.get("country", ""))
+    if cc == "eu":
+        cc = ""            # the EU flag is not shown: European competitions show their own logo in the badge
+    return {"cc": cc, "abbr": abbr_for(slug, m.get("league", "")),
             "lslug": slug if slug in available(static_dir) else "", "logo": m.get("logo") or "",
-            "league_logo_url": league_logo(m.get("league_id")),
             "home_logo_url": team_logo(m.get("home_id"), m.get("home_logo")),
             "away_logo_url": team_logo(m.get("away_id"), m.get("away_logo")),
             "home_abbr": team_abbr(m.get("home_team") or m.get("home")),
