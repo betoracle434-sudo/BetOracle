@@ -12,7 +12,8 @@ Environment variables (Render -> Environment):
   ADMIN_KEY                    any secret word; lets you open /api/debug/... (optional)
   MAX_PICKS_PER_RUN            matches analysed per cycle (default 30; lower it to save API calls)
   ANALYSE_DAYS                 how many days ahead get picks (default 2: today and tomorrow)
-  LOOP_MINUTES                 background cycle length (default 20)
+  LOOP_MINUTES                 background cycle length (default 30)
+  SPORTAPI_DAILY_LIMIT         your sportapi.ai plan's daily call limit (default 1000); checks stop at 80% of it
 """
 import os
 import re
@@ -28,6 +29,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 import engine
+import logos
 
 # ===========================================================================
 # SETTINGS
@@ -39,8 +41,13 @@ H2H_TTL = 604800             # head-to-head is reused for 7 days
 DOC_TTL = 120 * 86400        # saved days are kept for 120 days
 MAX_PICKS_PER_RUN = int(os.getenv("MAX_PICKS_PER_RUN", "30"))
 ANALYSE_DAYS = int(os.getenv("ANALYSE_DAYS", "2"))
-LOOP_SECONDS = int(os.getenv("LOOP_MINUTES", "20")) * 60
+LOOP_SECONDS = int(os.getenv("LOOP_MINUTES", "30")) * 60
 ADMIN_KEY = os.getenv("ADMIN_KEY", "")
+SPORTAPI_DAILY_LIMIT = int(os.getenv("SPORTAPI_DAILY_LIMIT", "1000"))   # set this to your plan's daily limit
+API_RESERVE = 0.2            # keep 20% of the daily limit free for visitors and match details
+ENGINE_V = 2                 # raise this to make every no-pick match be checked again with new logic
+MAX_NODATA_TRIES = 2         # a match with missing data is retried at most this many times
+STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 WAT = timezone(timedelta(hours=1))       # Nigeria time
 http = httpx.Client(timeout=20)
@@ -120,6 +127,28 @@ def store_set(key, value, ttl=None):
         _MEM[key] = ((time.time() + ttl) if ttl else 0, s)
 
 
+def store_incr(key, ttl=172800):
+    """Counter that survives restarts (used to count real sportapi.ai calls per day)."""
+    if PERSISTENT:
+        try:
+            n = _redis("INCR", key)
+            if n == 1:
+                _redis("EXPIRE", key, ttl)
+            return int(n)
+        except Exception as e:
+            print("STORE INCR ERROR:", key, type(e).__name__, e, flush=True)
+            return 0
+    with _MEM_LOCK:
+        h = _MEM.get(key)
+        n = (int(json.loads(h[1])) if h else 0) + 1
+        _MEM[key] = (time.time() + ttl, json.dumps(n))
+    return n
+
+
+def calls_today():
+    return int(store_get("calls:" + utc_day()) or 0)
+
+
 _L1 = {}   # tiny in-process layer in front of the store, so repeat reads cost nothing
 
 
@@ -148,6 +177,7 @@ _LIM = {"day": None}
 
 
 def sa_raw(path):
+    store_incr("calls:" + utc_day())      # only real calls get here; cache hits do not
     r = http.get(SA_BASE + path, headers={"X-Api-Key": os.getenv("SPORTAPI_KEY", "")})
     if r.status_code == 429:
         raise Limit()
@@ -179,11 +209,21 @@ def num(v):
         return None
 
 
+def _logo_url(f):
+    for k in ("league_logo", "league_logo_url", "competition_logo", "logo"):
+        v = f.get(k)
+        if isinstance(v, str) and v.startswith("https://"):
+            return v
+    return ""
+
+
 def norm_sa(f):
     return {
         "src": "sa", "rid": str(f.get("id") or ""),
         "home": f.get("home_team") or "", "away": f.get("away_team") or "",
         "home_id": f.get("home_id"), "away_id": f.get("away_id"),
+        "home_slug": f.get("home_slug") or "", "away_slug": f.get("away_slug") or "",
+        "logo": _logo_url(f),
         "kick": f.get("kickoff_utc") or "",
         "league_id": f.get("league_id"), "league": f.get("league_name") or "",
         "country": f.get("country") or f.get("country_name") or f.get("league_country") or "",
@@ -216,6 +256,7 @@ def ga_fixtures(day):
             "src": "ga", "rid": str(f.get("id") or ""),
             "home": f["homeTeamName"], "away": f["awayTeamName"],
             "home_id": f.get("homeTeamId"), "away_id": f.get("awayTeamId"),
+            "home_slug": "", "away_slug": "", "logo": "",
             "kick": f["kickoffUtc"],
             "league_id": f.get("leagueId"), "league": f.get("leagueName") or "",
             "country": f.get("countryName") or f.get("country") or "",
@@ -227,7 +268,8 @@ def ga_fixtures(day):
 
 def fixtures_utc(day, ttl):
     """Normalized fixtures of one UTC day. None when no API could answer (the old data is kept)."""
-    if _LIM["day"] != utc_day() and os.getenv("FORCE_BACKUP") != "1":
+    if (_LIM["day"] != utc_day() and os.getenv("FORCE_BACKUP") != "1"
+            and calls_today() < SPORTAPI_DAILY_LIMIT * 0.95):
         try:
             raw = sa(f"/fixtures/date/{day}", ttl).get("data") or []
             return [norm_sa(f) for f in raw]
@@ -317,8 +359,10 @@ def merge(doc, fixtures):
         if m is None:
             m = {"id": mid, "src": f["src"], "country": f["country"], "league": f["league"],
                  "league_id": f["league_id"], "home": f["home"], "away": f["away"],
-                 "home_id": f["home_id"], "away_id": f["away_id"], "pick": None, "analysed": False}
+                 "home_id": f["home_id"], "away_id": f["away_id"], "pick": None}
             ms[mid] = m
+        m["home_slug"], m["away_slug"] = f.get("home_slug", ""), f.get("away_slug", "")
+        m["logo"] = f.get("logo", "")
         m["kick"] = f["kick"]
         m["time"] = k.strftime("%H:%M")
         m["status"] = st
@@ -344,7 +388,7 @@ def refresh_day(date):
     with _LOCK:
         doc = store_get("day:" + date) or {"date": date, "matches": {}}
         d = datetime.strptime(date, "%Y-%m-%d").date()
-        ttl = 1800 if date > today_wat() else 600
+        ttl = 3600 if date > today_wat() else 900
         got = False
         for u in (d - timedelta(days=1), d):
             fx = fixtures_utc(u.isoformat(), ttl)
@@ -392,57 +436,157 @@ def get_day(date):
 _AN = {"running": False}
 
 
-def standings_rows(league_id):
-    if league_id is None:
+def standings_rows(m):
+    """League table (sportapi.ai ids only). Never fatal: team slugs also come from the fixture itself."""
+    if m.get("src") != "sa" or m.get("league_id") is None:
         return []
-    j = sa(f"/standings/{league_id}", STATS_TTL)
-    return j.get("data") or [] if not j.get("_missing") else []
+    try:
+        j = sa(f"/standings/{m['league_id']}", STATS_TTL)
+    except Limit:
+        raise
+    except Exception as e:
+        print("STANDINGS ERROR:", m.get("league"), type(e).__name__, e, flush=True)
+        return []
+    return [] if j.get("_missing") else (j.get("data") or [])
+
+
+def slug_candidates(m, side, table):
+    """Slugs to try for a team, best first: the fixture's own slug (what BetOracle uses), then the slug in the
+    league table (matched by team id), then a slug made from the name."""
+    out = []
+
+    def add(src, s):
+        if s and s not in [x[1] for x in out]:
+            out.append((src, s))
+
+    add("fixture", m.get(side + "_slug"))
+    tid = m.get(side + "_id")
+    if tid is not None:
+        for r in table:
+            t = r.get("team") or {}
+            if str(t.get("id")) == str(tid):
+                add("standings", t.get("slug"))
+    add("name", engine.slugify(m[side]))
+    return out
+
+
+def find_results(m, side, table):
+    """A team's results from sportapi.ai. Returns (slug, results, tried); tried says what happened to each slug."""
+    tried = []
+    for src, s in slug_candidates(m, side, table):
+        j = sa(f"/teams/slug/{s}", STATS_TTL)
+        if j.get("_missing"):
+            tried.append({"slug": s, "from": src, "outcome": "not found (404)"})
+            continue
+        res = j.get("results") or []
+        if not res:
+            tried.append({"slug": s, "from": src, "outcome": "no results returned"})
+            continue
+        info = engine.results_debug(res, s, m[side])
+        tried.append({"slug": s, "from": src, "outcome": "ok", **info})
+        if info["usable"] > 0:
+            return s, res, tried
+    return None, [], tried
 
 
 def team_form(m, side, table):
-    name, tid = m[side], m[side + "_id"]
-    slug = None
-    for r in table:
-        t = r.get("team") or {}
-        if str(t.get("id")) == str(tid):
-            slug = t.get("slug")
-            break
-    for s in dict.fromkeys(x for x in (slug, engine.slugify(name)) if x):
-        j = sa(f"/teams/slug/{s}", STATS_TTL)
-        res = [] if j.get("_missing") else (j.get("results") or [])
-        if res:
-            return engine.form_from_results(res, s, name)
-    return None
+    """(form, code, why, tried). form is None when the data is missing or too thin, and why says exactly why."""
+    name = m[side]
+    slug, res, tried = find_results(m, side, table)
+    if slug is None:
+        seen = [t for t in tried if t["outcome"] == "ok"]
+        if seen:
+            t = seen[0]
+            if t["finished"] == 0:
+                return None, "no_finished", (f"{name}: results came back but none is finished with a score "
+                                             f"(statuses seen: {', '.join(t['statuses']) or 'none'})"), tried
+            return None, "slug_mismatch", f"{name}: results came back but none belong to this team (slug {t['slug']})", tried
+        return None, "team_not_found", (f"{name} was not found on sportapi.ai "
+                                        f"(tried: {', '.join(x['slug'] for x in tried) or 'no slug'})"), tried
+    f = engine.form_from_results(res, slug, name)
+    if f is None:
+        n = next((t.get("usable", 0) for t in tried if t.get("slug") == slug), 0)
+        return None, "too_little_data", f"{name} has only {n} finished matches with a score (need {engine.MIN_FORM})", tried
+    return f, "ok", "", tried
 
 
-def analyse_one(m):
-    """('pick', pick) | ('none', None) | raises on API trouble (the match is tried again later)."""
-    table = standings_rows(m.get("league_id"))
-    h = team_form(m, "home", table)
-    a = team_form(m, "away", table)
-    if h is None or a is None:
-        return "none", None
+def analyse_one(m, trace=None):
+    """('pick'|'nopick'|'nodata', code, why, pick). Raises on API trouble, so the match is tried again later.
+    A match only gets a pick when BOTH teams have enough reliable data."""
+    table = standings_rows(m)
+    got = {side: team_form(m, side, table) for side in ("home", "away")}
+    if trace is not None:
+        trace["table_rows"] = len(table)
+        for side in ("home", "away"):
+            f, code, why, tried = got[side]
+            trace[side] = {"team": m[side], "slugs_tried": tried, "result": code, "why": why,
+                           "form": None if f is None else {"matches_used": f["n"], "over15": round(f["o15"], 2),
+                                                          "over25": round(f["o25"], 2), "btts": round(f["btts"], 2),
+                                                          "scored": round(f["scored"], 2), "conceded": round(f["conceded"], 2)}}
+    bad = [got[x] for x in ("home", "away") if got[x][0] is None]
+    if bad:
+        return "nodata", bad[0][1], " | ".join(b[2] for b in bad), None
+    h, a = got["home"][0], got["away"][0]
+    if trace is not None:
+        trace["decision"] = engine.market_table(h, a)
     p = engine.make_pick(m["home"], m["away"], h, a)
-    return ("pick", p) if p else ("none", None)
+    if p:
+        return "pick", "ok", "", p
+    code, why = engine.explain_no_pick(m["home"], m["away"], h, a)
+    return "nopick", code, why, None
 
 
-def analysis_cycle():
+def pending_matches():
+    """Matches that still need a stats check, and how many fixtures are at each stage."""
     today = datetime.strptime(today_wat(), "%Y-%m-%d").date()
+    now = datetime.now(timezone.utc)
     todo = []
+    st = {"fixtures": 0, "scheduled_future": 0, "by_source": {}, "have_pick": 0, "settled_nopick": 0,
+          "waiting_retry": 0}
     for i in range(ANALYSE_DAYS):
         date = (today + timedelta(days=i)).isoformat()
         doc = store_get("day:" + date)
         if not doc:
             continue
         for m in doc["matches"].values():
+            st["fixtures"] += 1
             k = parse_iso(m.get("kick"))
-            if (m.get("status") == "scheduled" and m.get("src") == "sa" and not m.get("pick")
-                    and not m.get("analysed") and k and k > datetime.now(timezone.utc)):
-                todo.append((date, m["id"], k))
+            if m.get("status") != "scheduled" or not k or k <= now:
+                continue
+            st["scheduled_future"] += 1
+            st["by_source"][m.get("src", "?")] = st["by_source"].get(m.get("src", "?"), 0) + 1
+            if m.get("pick"):
+                st["have_pick"] += 1
+                continue
+            an = m.get("an") or {}
+            if an.get("v") == ENGINE_V:
+                if an.get("state") == "nopick":
+                    st["settled_nopick"] += 1
+                    continue
+                if an.get("state") == "nodata" and (an.get("tries", 1) >= MAX_NODATA_TRIES
+                                                    or time.time() - an.get("ts", 0) < STATS_TTL):
+                    st["waiting_retry"] += 1
+                    continue
+            todo.append((date, m["id"], k))
+    return todo, st
+
+
+def analysis_cycle():
+    todo, st = pending_matches()
+    cap = int(SPORTAPI_DAILY_LIMIT * (1 - API_RESERVE))
+    used = calls_today()
+    st.update({"at": now_wat().strftime("%Y-%m-%dT%H:%M"), "needs_check": len(todo), "api_calls_today": used,
+               "api_cap_for_checks": cap, "picks": 0, "nopick": 0, "nodata": 0, "api_error": 0, "reasons": {}})
     todo.sort(key=lambda x: x[2])
-    todo = todo[:MAX_PICKS_PER_RUN]
-    if not todo:
-        return 0
+    if _LIM["day"] == utc_day():
+        st["blocked"] = "sportapi.ai daily limit reached; checks resume after 00:00 UTC"
+        todo = []
+    else:
+        allowed = max(0, (cap - used) // 6)       # a match costs 2 to 6 calls (most cost 2: teams are cached for 6 hours)
+        if allowed < len(todo) and allowed < MAX_PICKS_PER_RUN:
+            st["blocked"] = f"keeping the daily API budget: only {allowed} more matches can be checked today"
+        todo = todo[:min(MAX_PICKS_PER_RUN, allowed)]
+    st["checked_this_run"] = len(todo)
 
     docs = {}
     for date, mid, _ in todo:
@@ -456,34 +600,39 @@ def analysis_cycle():
         except Limit:
             return item, "limit"
         except Exception as e:
-            print("ANALYSE ERROR:", m.get("home"), "v", m.get("away"), type(e).__name__, e, flush=True)
+            print("STATS-CHECK ERROR:", m.get("home"), "v", m.get("away"), type(e).__name__, e, flush=True)
             return item, "retry"
 
-    made = 0
-    with ThreadPoolExecutor(max_workers=5) as ex:
-        results = list(ex.map(work, todo))
-
-    with _LOCK:
-        fresh = {d: (store_get("day:" + d) or docs[d]) for d in docs}
-        for (date, mid, k), res in results:
-            if res == "limit":
-                _LIM["day"] = utc_day()
-                continue
-            if res == "retry":
-                continue
-            m = fresh[date]["matches"].get(mid)
-            if not m or m.get("pick") or datetime.now(timezone.utc) >= parse_iso(m["kick"]):
-                continue            # already has a pick, or kickoff passed: never made after the start
-            kind, pick = res
-            if kind == "pick":
-                pick["made"] = now_wat().strftime("%Y-%m-%dT%H:%M")
-                m["pick"] = pick
-                made += 1
-            m["analysed"] = True
-        for d, doc in fresh.items():
-            store_set("day:" + d, doc, DOC_TTL)
-    print(f"PICKS: {made} new picks from {len(todo)} matches", flush=True)
-    return made
+    if todo:
+        with ThreadPoolExecutor(max_workers=5) as ex:
+            results = list(ex.map(work, todo))
+        with _LOCK:
+            fresh = {d: (store_get("day:" + d) or docs[d]) for d in docs}
+            for (date, mid, k), res in results:
+                if res == "limit":
+                    _LIM["day"] = utc_day()
+                    continue
+                if res == "retry":
+                    st["api_error"] += 1
+                    continue
+                m = fresh[date]["matches"].get(mid)
+                if not m or m.get("pick") or datetime.now(timezone.utc) >= parse_iso(m["kick"]):
+                    continue          # already has a pick, or kickoff passed: never made after the start
+                state, code, why, pick = res
+                if state == "pick":
+                    pick["made"] = now_wat().strftime("%Y-%m-%dT%H:%M")
+                    m["pick"] = pick
+                prev = m.get("an") or {}
+                m["an"] = {"v": ENGINE_V, "state": state, "code": code, "why": why, "ts": time.time(),
+                           "tries": (prev.get("tries", 0) + 1) if state == "nodata" else 1}
+                st["picks" if state == "pick" else state] += 1
+                st["reasons"][code] = st["reasons"].get(code, 0) + 1
+                print(f"STATS-CHECK {m['home']} v {m['away']} [{m['league']}]: {state} / {code} {why}", flush=True)
+            for d, doc in fresh.items():
+                store_set("day:" + d, doc, DOC_TTL)
+    store_set("pipeline:last", st, 7 * 86400)
+    print("PIPELINE:", json.dumps(st), flush=True)
+    return st["picks"]
 
 
 def start_analysis():
@@ -593,42 +742,55 @@ def form_rows(results, slug, team_name, limit=20):
     return out
 
 
+def note_for(m):
+    """The text shown when a match has no pick: it says whether the check is still queued, short of data, or failed."""
+    if m.get("pick"):
+        return ""
+    st = m.get("status")
+    if st == "postponed":
+        return "Match postponed"
+    if st in ("live", "finished"):
+        return "No pick was made before kickoff"
+    an = m.get("an") or {}
+    if an.get("v") != ENGINE_V:
+        if _LIM["day"] == utc_day():
+            return "Stats check waiting: the stats API daily limit was reached. It resets at 00:00 UTC."
+        return "Stats check queued. Check back soon."
+    if an.get("state") == "nodata":
+        return "No pick: not enough reliable data. " + (an.get("why") or "")
+    return "No pick: nothing passed the stats checks. " + (an.get("why") or "")
+
+
 def detail(m):
     date = m["id"][:10]
     d = {"id": m["id"], "country": m["country"], "league": m["league"], "date": date, "time": m.get("time", ""),
          "home": m["home"], "away": m["away"], "status": m.get("status", "scheduled"), "score": m.get("score"),
-         "ht": None, "pick": pub_pick(m, True),
+         "ht": None, "pick": pub_pick(m, True), "note": note_for(m),
          "others": [{"label": o["label"], "level": o["level"], "reason": o["reason"], "result": o.get("result")}
                     for o in ((m.get("pick") or {}).get("others") or [])],
          "leagueRecord": {"won": 0, "total": 0}, "h2h": [], "form": {"home": [], "away": []},
          "table": [], "zones": {"qual": 4, "play": 2, "rel": 3}}
+    d.update(logos.meta(m, STATIC_DIR))
 
     rec = (record_all().get("lg") or {}).get(m["country"] + "|" + m["league"])
     if rec:
         d["leagueRecord"] = {"won": rec[0], "total": rec[1]}
 
-    if m.get("src") != "sa" or m.get("home_id") is None or m.get("away_id") is None:
-        return d            # the backup API only gives the match list, so no H2H, form or table
-
     table = []
     try:
-        table = standings_rows(m.get("league_id"))
+        table = standings_rows(m)
     except Exception as e:
         print("TABLE ERROR:", type(e).__name__, e, flush=True)
 
-    slugs = {}
     for side in ("home", "away"):
-        slug = None
-        for r in table:
-            t = r.get("team") or {}
-            if str(t.get("id")) == str(m[side + "_id"]):
-                slug = t.get("slug")
-        slugs[side] = slug or engine.slugify(m[side])
         try:
-            j = sa(f"/teams/slug/{slugs[side]}", STATS_TTL)
-            d["form"][side] = [] if j.get("_missing") else form_rows(j.get("results") or [], slugs[side], m[side])
+            slug, res, _ = find_results(m, side, table)
+            d["form"][side] = form_rows(res, slug, m[side]) if slug else []
         except Exception as e:
             print("FORM ERROR:", m[side], type(e).__name__, e, flush=True)
+
+    if m.get("src") != "sa" or m.get("home_id") is None or m.get("away_id") is None:
+        return d            # H2H and the table need sportapi.ai ids
 
     try:
         j = sa(f"/fixtures/h2h/{m['home_id']}/{m['away_id']}", H2H_TTL)
@@ -694,7 +856,8 @@ def api_matches(date: str = ""):
     for m in doc["matches"].values():
         matches.append({"id": m["id"], "country": m["country"], "league": m["league"], "time": m.get("time", ""),
                         "home": m["home"], "away": m["away"], "status": m.get("status", "scheduled"),
-                        "score": m.get("score"), "pick": pub_pick(m)})
+                        "score": m.get("score"), "pick": pub_pick(m), "note": note_for(m),
+                        **logos.meta(m, STATIC_DIR)})
     return {"record": {"won": rec[0], "total": rec[1]}, "leagues": leagues, "matches": matches}
 
 
@@ -728,7 +891,7 @@ def debug_status(key: str = ""):
     ms = list(doc["matches"].values())
     return {"storage": "upstash" if PERSISTENT else "memory", "today": today, "matches_today": len(ms),
             "with_pick": sum(1 for m in ms if m.get("pick")),
-            "analysed_no_pick": sum(1 for m in ms if m.get("analysed") and not m.get("pick")),
+            "checked_no_pick": sum(1 for m in ms if (m.get("an") or {}).get("v") == ENGINE_V and not m.get("pick")),
             "sportapi_limit_day": _LIM["day"], "analysis_running": _AN["running"],
             "has_sportapi_key": bool(os.getenv("SPORTAPI_KEY")), "has_goalapi_key": bool(os.getenv("GOALAPI_KEY"))}
 
@@ -752,4 +915,63 @@ def debug_raw(key: str = "", date: str = "", path: str = ""):
     return out
 
 
-app.mount("/", StaticFiles(directory=os.path.join(os.path.dirname(os.path.abspath(__file__)), "static"), html=True))
+@app.get("/api/debug/pipeline")
+def debug_pipeline(key: str = ""):
+    """How many matches are at each stage, and why matches have no pick (last cycle plus the saved days)."""
+    _admin(key)
+    today = datetime.strptime(today_wat(), "%Y-%m-%d").date()
+    states, by_src, codes, samples = {}, {}, {}, []
+    for i in range(ANALYSE_DAYS):
+        doc = store_get("day:" + (today + timedelta(days=i)).isoformat())
+        for m in ((doc or {}).get("matches") or {}).values():
+            if m.get("status") != "scheduled":
+                continue
+            an = m.get("an") or {}
+            k = "pick" if m.get("pick") else (an.get("state") if an.get("v") == ENGINE_V else "not_checked_yet")
+            states[k] = states.get(k, 0) + 1
+            by_src[m.get("src", "?")] = by_src.get(m.get("src", "?"), 0) + 1
+            if k in ("nodata", "nopick"):
+                codes[an.get("code")] = codes.get(an.get("code"), 0) + 1
+                if len(samples) < 15:
+                    samples.append({"match": f"{m['home']} v {m['away']}", "league": m["league"], "state": k,
+                                    "why": an.get("why")})
+    return {"scheduled_by_state": states, "scheduled_by_source": by_src, "reasons": codes, "examples": samples,
+            "last_cycle": store_get("pipeline:last"), "sportapi_calls_today": calls_today(),
+            "daily_limit_setting": SPORTAPI_DAILY_LIMIT, "sportapi_limit_hit_today": _LIM["day"] == utc_day()}
+
+
+@app.get("/api/debug/trace")
+def debug_trace(key: str = "", home: str = "", away: str = "", date: str = ""):
+    """Runs the whole stats check for one match and shows every step. Not saved.
+    Example: /api/debug/trace?key=ADMIN&home=Al Gharafa&away=Al Nassr"""
+    _admin(key)
+    hs, as_ = engine.slugify(home), engine.slugify(away)
+    today = datetime.strptime(today_wat(), "%Y-%m-%d").date()
+    days = [_valid_date(date)] if _valid_date(date) else [(today + timedelta(days=i)).isoformat() for i in range(3)]
+    for dd in days:
+        doc = get_day(dd) or {"matches": {}}
+        for m in doc["matches"].values():
+            if hs in engine.slugify(m["home"]) and as_ in engine.slugify(m["away"]):
+                trace = {}
+                try:
+                    state, code, why, pick = analyse_one(m, trace)
+                except Limit:
+                    return {"error": "sportapi.ai daily limit reached"}
+                return {"match": f"{m['home']} v {m['away']}", "league": m["league"], "source": m.get("src"),
+                        "ids": {"home": m.get("home_id"), "away": m.get("away_id"), "league": m.get("league_id")},
+                        "fixture_slugs": {"home": m.get("home_slug"), "away": m.get("away_slug")},
+                        "state": state, "code": code, "why": why,
+                        "pick": None if not pick else {"label": pick["label"], "level": pick["level"]},
+                        "trace": trace, "sportapi_calls_today": calls_today()}
+    return {"error": "match not found in the saved days; check the names and the date"}
+
+
+@app.middleware("http")
+async def cache_logos(request, call_next):
+    resp = await call_next(request)
+    if request.url.path.startswith("/logos/") and resp.status_code == 200:
+        resp.headers["Cache-Control"] = "public, max-age=604800"
+    return resp
+
+
+app.mount("/", StaticFiles(directory=STATIC_DIR, html=True))
