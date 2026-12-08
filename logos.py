@@ -64,6 +64,12 @@ ABBR = {
 }
 STOP = {"the", "of", "de", "fc", "sc"}
 
+def geo_code(g):
+    """The API's own country code (NL, NG, EU, GB-ENG, GB-SCT ...) as a flagcdn.com code, or ''."""
+    g = str(g or "").strip()
+    return g.lower() if re.fullmatch(r"[A-Za-z]{2}(-[A-Za-z]{2,3})?", g) else ""
+
+
 def flag_code(country):
     """ISO code for flagcdn.com, or '' (international and continental competitions have no flag)."""
     n = re.sub(r"\s+", " ", slugify(country).replace("-", " ")).strip()
@@ -164,7 +170,7 @@ def available(static_dir):
 
 def meta(m, static_dir):
     slug = comp_slug(m.get("country", ""), m.get("league", ""))
-    return {"cc": flag_code(m.get("country", "")), "abbr": abbr_for(slug, m.get("league", "")),
+    return {"cc": geo_code(m.get("geo")) or flag_code(m.get("country", "")), "abbr": abbr_for(slug, m.get("league", "")),
             "lslug": slug if slug in available(static_dir) else "", "logo": m.get("logo") or "",
             "league_logo_url": league_logo(m.get("league_id")),
             "home_logo_url": team_logo(m.get("home_id"), m.get("home_logo")),
