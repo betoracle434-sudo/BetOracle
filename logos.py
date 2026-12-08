@@ -6,8 +6,9 @@ Competition logos, in this order:
   2. a file you add yourself: static/logos/<slug>.png (the slug is sent to the page as "lslug" only when
      that file really exists, so the page never requests files that are not there);
   3. a clean badge with the competition's letters (UCL, PL, LL ...).
-Club logos: the stats API sends only a file name (for example "wiki2-24590.png"). The full URL is built from
-the TEAM_LOGO_BASE environment variable. If a club has no logo, or the base is not set, the page shows a
+Club logos: sportapi.ai needs the API key to download a logo, so the browser cannot load it directly. The page
+asks our own route /api/teamlogo/<team id>, which downloads the logo once with the key and keeps it. A club
+only gets a logo link when the API says it has one (its logo field is not empty); otherwise the page shows a
 badge with the club's initials instead of the name.
 Official logos are trademarks, so this module never downloads or links to them from third-party sites.
 """
@@ -61,11 +62,6 @@ ABBR = {
     "primeira-liga": "PRI", "super-lig": "SL", "mls": "MLS", "liga-mx": "MX",
 }
 STOP = {"the", "of", "de", "fc", "sc"}
-
-# Where the club logo files are hosted, e.g. https://example.com/logos
-# Set this as an environment variable on Render (TEAM_LOGO_BASE). Leave empty to show initials badges.
-LOGO_BASE = os.environ.get("TEAM_LOGO_BASE", "").strip()
-
 
 def flag_code(country):
     """ISO code for flagcdn.com, or '' (international and continental competitions have no flag)."""
@@ -124,16 +120,17 @@ def abbr_for(slug, league):
     return ("".join(w[0].upper() for w in raw)[:3]) or (league or "?")[:2].upper()
 
 
-def team_logo(f):
-    """Full URL for a club logo, or '' when there is no logo (the page then shows an initials badge)."""
+def team_logo(team_id, f):
+    """Link the page uses for a club logo, or '' when the club has none (the page then shows initials)."""
     if not f:
         return ""
     f = str(f).strip()
     if f.startswith("http://") or f.startswith("https://"):
         return f
-    if not LOGO_BASE:
+    try:
+        return "/api/teamlogo/%d" % int(team_id)
+    except (TypeError, ValueError):
         return ""
-    return LOGO_BASE.rstrip("/") + "/" + f.lstrip("/")
 
 
 def team_abbr(name):
@@ -160,6 +157,7 @@ def meta(m, static_dir):
     slug = comp_slug(m.get("country", ""), m.get("league", ""))
     return {"cc": flag_code(m.get("country", "")), "abbr": abbr_for(slug, m.get("league", "")),
             "lslug": slug if slug in available(static_dir) else "", "logo": m.get("logo") or "",
-            "home_logo_url": team_logo(m.get("home_logo")), "away_logo_url": team_logo(m.get("away_logo")),
+            "home_logo_url": team_logo(m.get("home_id"), m.get("home_logo")),
+            "away_logo_url": team_logo(m.get("away_id"), m.get("away_logo")),
             "home_abbr": team_abbr(m.get("home_team") or m.get("home")),
             "away_abbr": team_abbr(m.get("away_team") or m.get("away"))}
