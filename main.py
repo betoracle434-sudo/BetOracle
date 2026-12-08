@@ -10,6 +10,7 @@ Environment variables (Render -> Environment):
   UPSTASH_REDIS_REST_URL       Upstash database REST URL
   UPSTASH_REDIS_REST_TOKEN     Upstash database REST token
   ADMIN_KEY                    any secret word; lets you open /api/debug/... (optional)
+  TEAM_LOGO_BASE              folder URL where club logo files (wiki2-123.png) are hosted; empty = initials badges
   MAX_PICKS_PER_RUN            matches analysed per cycle (default 30; lower it to save API calls)
   ANALYSE_DAYS                 how many days ahead get picks (default 2: today and tomorrow)
   LOOP_MINUTES                 background cycle length (default 30)
@@ -224,6 +225,7 @@ def norm_sa(f):
         "home_id": f.get("home_id"), "away_id": f.get("away_id"),
         "home_slug": f.get("home_slug") or "", "away_slug": f.get("away_slug") or "",
         "logo": _logo_url(f),
+        "home_logo": f.get("home_logo") or "", "away_logo": f.get("away_logo") or "",
         "kick": f.get("kickoff_utc") or "",
         "league_id": f.get("league_id"), "league": f.get("league_name") or "",
         "country": f.get("country") or f.get("country_name") or f.get("league_country") or "",
@@ -257,6 +259,7 @@ def ga_fixtures(day):
             "home": f["homeTeamName"], "away": f["awayTeamName"],
             "home_id": f.get("homeTeamId"), "away_id": f.get("awayTeamId"),
             "home_slug": "", "away_slug": "", "logo": "",
+            "home_logo": "", "away_logo": "",
             "kick": f["kickoffUtc"],
             "league_id": f.get("leagueId"), "league": f.get("leagueName") or "",
             "country": f.get("countryName") or f.get("country") or "",
@@ -363,6 +366,7 @@ def merge(doc, fixtures):
             ms[mid] = m
         m["home_slug"], m["away_slug"] = f.get("home_slug", ""), f.get("away_slug", "")
         m["logo"] = f.get("logo", "")
+        m["home_logo"], m["away_logo"] = f.get("home_logo", ""), f.get("away_logo", "")
         m["kick"] = f["kick"]
         m["time"] = k.strftime("%H:%M")
         m["status"] = st
