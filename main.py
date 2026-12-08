@@ -882,8 +882,9 @@ def api_match(mid: str):
 # CLUB LOGOS: sportapi.ai needs the API key, so the page asks us and we download each logo once
 # ---------------------------------------------------------------------------
 LOGO_DIR = os.path.join(tempfile.gettempdir(), "betoracle_logos")
-_LOGO_MEM = {}          # team id -> (bytes, content type) or None when the team has no logo
-_LOGO_MISS = {}         # team id -> time of the last failed try (a missing logo is not asked again for a day)
+_LOGO_MEM = {}          # ("teams", 311) -> (bytes, content type)
+_LOGO_MISS = {}         # ("teams", 311) -> time of the last failed try (not asked again for a day)
+_LOGO_STAT = {"teams": {"ok": 0, "fail": 0, "off": 0}, "leagues": {"ok": 0, "fail": 0, "off": 0}}
 
 
 def _sniff(b):
@@ -895,60 +896,79 @@ def _sniff(b):
         return "image/gif"
     if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
         return "image/webp"
-    if b.lstrip()[:5] in (b"<?xml", b"<svg ") or b.lstrip()[:4] == b"<svg":
+    if b.lstrip()[:5] == b"<?xml" or b.lstrip()[:4] == b"<svg":
         return "image/svg+xml"
     return None
 
 
-def team_logo_bytes(tid):
-    """(bytes, content type) for a team logo, or None. Memory first, then disk, then one call to sportapi.ai."""
-    if tid in _LOGO_MEM:
-        return _LOGO_MEM[tid]
-    path = os.path.join(LOGO_DIR, str(tid))
+def logo_bytes(kind, rid):
+    """(bytes, content type) for a team or league logo, or None. Memory, then disk, then one call to sportapi.ai.
+    If the first 6 tries of a kind all fail, that kind is switched off for a day so no calls are wasted."""
+    key = (kind, rid)
+    if key in _LOGO_MEM:
+        return _LOGO_MEM[key]
+    path = os.path.join(LOGO_DIR, kind[0] + str(rid))
     try:
         with open(path, "rb") as fh:
             b = fh.read()
         ct = _sniff(b)
         if ct:
-            _LOGO_MEM[tid] = (b, ct)
-            return _LOGO_MEM[tid]
+            _LOGO_MEM[key] = (b, ct)
+            return _LOGO_MEM[key]
     except OSError:
         pass
-    if time.time() - _LOGO_MISS.get(tid, 0) < 86400:
+    if time.time() - _LOGO_MISS.get(key, 0) < 86400:
+        return None
+    st = _LOGO_STAT[kind]
+    if st["off"] and time.time() < st["off"]:
         return None
     if _LIM["day"] == utc_day() or calls_today() >= SPORTAPI_DAILY_LIMIT * 0.95:
         return None                       # keep the daily budget for picks; the badge is shown instead
     store_incr("calls:" + utc_day())
     try:
-        r = http.get(f"{SA_BASE}/teams/{tid}/logo", headers={"X-Api-Key": os.getenv("SPORTAPI_KEY", "")})
+        r = http.get(f"{SA_BASE}/{kind}/{rid}/logo", headers={"X-Api-Key": os.getenv("SPORTAPI_KEY", "")})
     except Exception as e:
-        print("LOGO ERROR:", tid, type(e).__name__, e, flush=True)
+        print("LOGO ERROR:", kind, rid, type(e).__name__, e, flush=True)
         return None
     if r.status_code == 429:
         _LIM["day"] = utc_day()
         return None
     ct = _sniff(r.content) if r.status_code == 200 else None
     if not ct:
-        _LOGO_MISS[tid] = time.time()
+        _LOGO_MISS[key] = time.time()
+        st["fail"] += 1
+        if st["ok"] == 0 and st["fail"] >= 6:
+            st["off"] = time.time() + 86400
+            print(f"LOGO: {kind} logos switched off for a day (6 tries failed, last status {r.status_code})", flush=True)
         return None
-    _LOGO_MEM[tid] = (r.content, ct)
+    st["ok"] += 1
+    _LOGO_MEM[key] = (r.content, ct)
     try:
         os.makedirs(LOGO_DIR, exist_ok=True)
         with open(path, "wb") as fh:
             fh.write(r.content)
     except OSError:
         pass
-    return _LOGO_MEM[tid]
+    return _LOGO_MEM[key]
 
 
-@app.get("/api/teamlogo/{tid}")
-def api_team_logo(tid: int):
-    got = team_logo_bytes(tid) if 0 < tid < 10**10 else None
+def _logo_response(kind, rid):
+    got = logo_bytes(kind, rid) if 0 < rid < 10**10 else None
     if not got:
         raise HTTPException(404, "no logo")
     return Response(content=got[0], media_type=got[1],
                     headers={"Cache-Control": "public, max-age=2592000",
                              "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
+
+
+@app.get("/api/teamlogo/{tid}")
+def api_team_logo(tid: int):
+    return _logo_response("teams", tid)
+
+
+@app.get("/api/leaguelogo/{lid}")
+def api_league_logo(lid: int):
+    return _logo_response("leagues", lid)
 
 
 @app.get("/health")
