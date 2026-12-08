@@ -34,6 +34,8 @@ main{max-width:680px;margin:0 auto;padding:12px 12px 40px}
 .tmx{text-align:center}
 .tmx b{display:block;margin-top:6px;font-size:15px;line-height:1.2;overflow-wrap:anywhere}
 .av{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;color:#fff;font-weight:700;font-size:16px}
+.av.img{background:var(--mut);border:1px solid var(--bd);overflow:hidden}
+.av.img img{width:100%;height:100%;object-fit:contain;padding:4px;display:block}
 .mid{text-align:center;padding-top:2px}
 .big{font-size:27px;font-weight:800;letter-spacing:-.5px;line-height:1.1}
 .big.dim{text-decoration:line-through;color:var(--t2)}
@@ -186,17 +188,18 @@ function flagHtml(cc) {
   return cc ? '<img class="flag" src="https://flagcdn.com/w40/' + esc(cc) + '.png" srcset="https://flagcdn.com/w80/' + esc(cc) + '.png 2x" width="18" height="13" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : "";
 }
 function logoErr(img) {
-  var n = img.getAttribute("data-n");
-  if (n) { img.removeAttribute("data-n"); img.src = n; return; }
+  var n = (img.getAttribute("data-n") || "").split("|").filter(Boolean);
+  if (n.length) { img.setAttribute("data-n", n.slice(1).join("|")); img.src = n[0]; return; }
   var s = document.createElement("span"); s.textContent = img.getAttribute("data-i") || "";
   img.parentNode.replaceChild(s, img);
 }
 function logoHtml(m) {
   var u = [], ab = m.abbr || "";
   if (m.logo) u.push(m.logo);
+  if (m.league_logo_url) u.push(m.league_logo_url);
   if (m.lslug) u.push("/logos/" + m.lslug + ".png");
   if (!u.length) return '<span class="lgi" aria-hidden="true">' + esc(ab) + "</span>";
-  return '<span class="lgi"><img src="' + esc(u[0]) + '"' + (u[1] ? ' data-n="' + esc(u[1]) + '"' : "") + ' data-i="' + esc(ab) + '" alt="" loading="lazy" decoding="async" onerror="logoErr(this)"></span>';
+  return '<span class="lgi"><img src="' + esc(u[0]) + '"' + (u.length > 1 ? ' data-n="' + esc(u.slice(1).join("|")) + '"' : "") + ' data-i="' + esc(ab) + '" alt="" loading="lazy" decoding="async" onerror="logoErr(this)"></span>';
 }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function pad(n) { return String(n).padStart(2, "0"); }
@@ -363,6 +366,15 @@ var LV = { strong: "Strong", good: "Good", risky: "Risky" };
 function sp(s) { var p = String(s).split("-"); return [+p[0], +p[1]]; }
 function pv(m, t) { var s = sp(m.score), h = m.home === t, gf = h ? s[0] : s[1], ga = h ? s[1] : s[0]; return { gf: gf, ga: ga, home: h, res: gf > ga ? "W" : (gf === ga ? "D" : "L") }; }
 function avatar(n) { var w = String(n).split(" "), t = (w[0][0] + (w[1] ? w[1][0] : (w[0][1] || ""))).toUpperCase(); return '<span class="av" style="background:hsl(' + (hash(n) % 360) + ',50%,36%)">' + esc(t) + "</span>"; }
+/* club crest: the logo from the API, or the coloured initials if there is no logo or it fails to load */
+function teamMark(n, url) {
+  if (!url) return avatar(n);
+  return '<span class="av img"><img src="' + esc(url) + '" data-n="' + esc(n) + '" alt="" decoding="async" onerror="avErr(this)"></span>';
+}
+function avErr(img) {
+  var t = document.createElement("span"); t.innerHTML = avatar(img.getAttribute("data-n") || "");
+  img.parentNode.replaceWith(t.firstChild);
+}
 function fmtMade(m) { var p = String(m).split("T"); return p[1] + " (Nigeria time) on " + fmtDate(p[0]); }
 function bar(over, total, lblA, lblB) {
   var a = pct(over, total), b = 100 - a;
@@ -389,7 +401,7 @@ BUILD.a = function (d) {
   else mid = '<div class="big">' + esc(d.time) + "</div>";
   mid += '<span class="tg ' + tag[1] + '">' + tag[0] + "</span>";
   var pk = d.pick ? pickBlock(d.pick, d.status, true) : '<div class="np">' + esc(d.note || "No pick: nothing passed the stats checks") + '</div>';
-  return '<div class="lgl">' + logoHtml(d) + "<span>" + flagHtml(d.cc) + esc(d.country) + " &middot; " + esc(d.league) + "</span></div>" + '<div class="mh"><div class="tmx">' + avatar(d.home) + "<b>" + esc(d.home) + '</b></div><div class="mid">' + mid + '</div><div class="tmx">' + avatar(d.away) + "<b>" + esc(d.away) + "</b></div></div>" +
+  return '<div class="lgl">' + logoHtml(d) + "<span>" + flagHtml(d.cc) + esc(d.country) + " &middot; " + esc(d.league) + "</span></div>" + '<div class="mh"><div class="tmx">' + teamMark(d.home, d.home_logo_url) + "<b>" + esc(d.home) + '</b></div><div class="mid">' + mid + '</div><div class="tmx">' + teamMark(d.away, d.away_logo_url) + "<b>" + esc(d.away) + "</b></div></div>" +
     '<div class="meta">' + esc(fmtDate(d.date)) + " &middot; " + esc(d.time) + " (Nigeria time)</div>" + pk;
 };
 
