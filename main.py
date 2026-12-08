@@ -230,7 +230,8 @@ def norm_sa(f):
         "kick": f.get("kickoff_utc") or "",
         "league_id": f.get("league_id"), "league": f.get("league_name") or "",
         "country": (f.get("country") or f.get("country_name") or f.get("league_country")
-                    or f.get("league_geo") or f.get("league_zone") or ""),
+                    or f.get("league_zone") or f.get("league_geo") or ""),
+        "geo": f.get("league_geo") or "",
         "raw_status": str(f.get("status") or ""),
         "hs": num(f.get("home_score")), "as": num(f.get("away_score")),
     }
@@ -260,7 +261,7 @@ def ga_fixtures(day):
             "src": "ga", "rid": str(f.get("id") or ""),
             "home": f["homeTeamName"], "away": f["awayTeamName"],
             "home_id": f.get("homeTeamId"), "away_id": f.get("awayTeamId"),
-            "home_slug": "", "away_slug": "", "logo": "",
+            "home_slug": "", "away_slug": "", "logo": "", "geo": "",
             "home_logo": "", "away_logo": "",
             "kick": f["kickoffUtc"],
             "league_id": f.get("leagueId"), "league": f.get("leagueName") or "",
@@ -370,6 +371,7 @@ def merge(doc, fixtures):
             m["country"] = f["country"]          # matches saved earlier had no country; fill it in
         if f.get("league_id") is not None:
             m["league_id"] = f["league_id"]
+        m["geo"] = f.get("geo", "")
         m["home_slug"], m["away_slug"] = f.get("home_slug", ""), f.get("away_slug", "")
         m["logo"] = f.get("logo", "")
         m["home_logo"], m["away_logo"] = f.get("home_logo", ""), f.get("away_logo", "")
@@ -389,8 +391,10 @@ def note_leagues(doc):
         if k not in known:
             known[k] = {"country": m["country"], "name": m["league"]}
             changed = True
-    named = {v["name"] for v in known.values() if v.get("country")}
-    for k in [k for k, v in known.items() if not v.get("country") and v["name"] in named]:
+    def _codey(c):
+        return not c or bool(re.fullmatch(r"[A-Z]{2}(-[A-Z]{2,3})?", c))
+    named = {v["name"] for v in known.values() if not _codey(v.get("country"))}
+    for k in [k for k, v in known.items() if _codey(v.get("country")) and v["name"] in named]:
         del known[k]                              # old entries saved without a country
         changed = True
     if changed:
@@ -1035,18 +1039,18 @@ def debug_logos(key: str = "", date: str = "", league_id: int = 0):
             seen[x.get("league_id")] = {
                 "league_id": x.get("league_id"), "name": x.get("league_name"), "league_geo": x.get("league_geo"),
                 "league_zone": x.get("league_zone"), "country_we_use": norm_sa(x)["country"],
-                "flag_code": logos.flag_code(norm_sa(x)["country"]),
+                "flag_code": logos.geo_code(x.get("league_geo")) or logos.flag_code(norm_sa(x)["country"]),
                 "logo_fields": {k: v for k, v in x.items() if "logo" in k and not k.startswith(("home", "away"))}}
     out = {"leagues": list(seen.values())}
     if league_id:
         tests = []
-        for path in (f"/leagues/{league_id}/logo", f"/competitions/{league_id}/logo", f"/league/{league_id}/logo",
-                     f"/leagues/{league_id}"):
+        for path in (f"/leagues/{league_id}", f"/leagues/{league_id}/logo", f"/leagues/{league_id}/image",
+                     f"/leagues/{league_id}/icon", "/leagues"):
             try:
                 r = http.get(SA_BASE + path, headers={"X-Api-Key": os.getenv("SPORTAPI_KEY", "")})
                 tests.append({"path": path, "status": r.status_code, "type": r.headers.get("content-type"),
                               "bytes": len(r.content), "image": logos_sniff(r.content),
-                              "start": r.text[:160] if "json" in (r.headers.get("content-type") or "") else None})
+                              "start": r.text[:700] if "json" in (r.headers.get("content-type") or "") else None})
             except Exception as e:
                 tests.append({"path": path, "error": f"{type(e).__name__}: {e}"})
         out["logo_address_tests"] = tests
