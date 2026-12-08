@@ -1,4 +1,4 @@
-"""Country flags and competition logos for BetOracle Board.
+"""Country flags, competition logos and club logos for BetOracle Board.
 
 Flags: small images from flagcdn.com, chosen by ISO code (England, Scotland, Wales have their own).
 Competition logos, in this order:
@@ -6,6 +6,9 @@ Competition logos, in this order:
   2. a file you add yourself: static/logos/<slug>.png (the slug is sent to the page as "lslug" only when
      that file really exists, so the page never requests files that are not there);
   3. a clean badge with the competition's letters (UCL, PL, LL ...).
+Club logos: the stats API sends only a file name (for example "wiki2-24590.png"). The full URL is built from
+the TEAM_LOGO_BASE environment variable. If a club has no logo, or the base is not set, the page shows a
+badge with the club's initials instead of the name.
 Official logos are trademarks, so this module never downloads or links to them from third-party sites.
 """
 import os
@@ -58,6 +61,10 @@ ABBR = {
     "primeira-liga": "PRI", "super-lig": "SL", "mls": "MLS", "liga-mx": "MX",
 }
 STOP = {"the", "of", "de", "fc", "sc"}
+
+# Where the club logo files are hosted, e.g. https://example.com/logos
+# Set this as an environment variable on Render (TEAM_LOGO_BASE). Leave empty to show initials badges.
+LOGO_BASE = os.environ.get("TEAM_LOGO_BASE", "").strip()
 
 
 def flag_code(country):
@@ -117,6 +124,24 @@ def abbr_for(slug, league):
     return ("".join(w[0].upper() for w in raw)[:3]) or (league or "?")[:2].upper()
 
 
+def team_logo(f):
+    """Full URL for a club logo, or '' when there is no logo (the page then shows an initials badge)."""
+    if not f:
+        return ""
+    f = str(f).strip()
+    if f.startswith("http://") or f.startswith("https://"):
+        return f
+    if not LOGO_BASE:
+        return ""
+    return LOGO_BASE.rstrip("/") + "/" + f.lstrip("/")
+
+
+def team_abbr(name):
+    """Up to three initials of a club name, for the badge."""
+    words = [w for w in re.findall(r"[A-Za-z0-9]+", name or "") if w.lower() not in STOP]
+    return ("".join(w[0] for w in words)[:3] or (name or "?")[:2]).upper()
+
+
 _AVAILABLE = {"set": None}
 
 
@@ -134,4 +159,7 @@ def available(static_dir):
 def meta(m, static_dir):
     slug = comp_slug(m.get("country", ""), m.get("league", ""))
     return {"cc": flag_code(m.get("country", "")), "abbr": abbr_for(slug, m.get("league", "")),
-            "lslug": slug if slug in available(static_dir) else "", "logo": m.get("logo") or ""}
+            "lslug": slug if slug in available(static_dir) else "", "logo": m.get("logo") or "",
+            "home_logo_url": team_logo(m.get("home_logo")), "away_logo_url": team_logo(m.get("away_logo")),
+            "home_abbr": team_abbr(m.get("home_team") or m.get("home")),
+            "away_abbr": team_abbr(m.get("away_team") or m.get("away"))}
