@@ -27,7 +27,9 @@ main{max-width:680px;margin:0 auto;padding:12px 12px 40px}
 .sub{margin:-6px 0 10px;font-size:12px;color:var(--t2)}
 .lgl{font-size:12px;color:var(--t2);text-align:center;display:flex;align-items:center;justify-content:center;gap:6px}
 .lgi{flex:0 0 auto;width:36px;height:36px;border-radius:6px;background:var(--mut);border:1px solid var(--bd);display:inline-flex;align-items:center;justify-content:center;overflow:hidden;font-size:9px;font-weight:800;letter-spacing:.2px;color:var(--tx);line-height:1}
+.lgi{position:relative}
 .lgi img{width:100%;height:100%;object-fit:cover;display:block}
+.lgi .lgt{position:absolute;inset:0}
 .flag{width:18px;height:13px;object-fit:cover;border-radius:2px;vertical-align:-2px;margin-right:5px;box-shadow:0 0 0 1px var(--bd)}
 
 .mh{display:grid;grid-template-columns:1fr 104px 1fr;gap:6px;align-items:start;margin-top:10px}
@@ -190,16 +192,17 @@ function flagHtml(cc) {
 function logoErr(img) {
   var n = (img.getAttribute("data-n") || "").split("|").filter(Boolean);
   if (n.length) { img.setAttribute("data-n", n.slice(1).join("|")); img.src = n[0]; return; }
-  var s = document.createElement("span"); s.textContent = img.getAttribute("data-i") || "";
-  img.parentNode.replaceChild(s, img);
+  img.remove();          /* the flag (or the letters) underneath shows instead */
 }
+function flagErr(img) { img.replaceWith(document.createTextNode(img.getAttribute("data-i") || "")); }
 function logoHtml(m) {
   var u = [], ab = m.abbr || "";
   if (m.logo) u.push(m.logo);
-  if (m.league_logo_url) u.push(m.league_logo_url);
   if (m.lslug) u.push("/logos/" + m.lslug + ".png");
-  if (!u.length) return '<span class="lgi" aria-hidden="true">' + esc(ab) + "</span>";
-  return '<span class="lgi"><img src="' + esc(u[0]) + '"' + (u.length > 1 ? ' data-n="' + esc(u.slice(1).join("|")) + '"' : "") + ' data-i="' + esc(ab) + '" alt="" loading="lazy" decoding="async" onerror="logoErr(this)"></span>';
+  /* under the logo: the country flag inside the badge, or the letters when there is no flag */
+  var base = m.cc ? '<img class="lgf" src="https://flagcdn.com/w80/' + esc(m.cc) + '.png" srcset="https://flagcdn.com/w160/' + esc(m.cc) + '.png 2x" data-i="' + esc(ab) + '" alt="" decoding="async" onerror="flagErr(this)">' : esc(ab);
+  var top = u.length ? '<img class="lgt" src="' + esc(u[0]) + '"' + (u.length > 1 ? ' data-n="' + esc(u.slice(1).join("|")) + '"' : "") + ' alt="" decoding="async" onerror="logoErr(this)">' : "";
+  return '<span class="lgi" aria-hidden="true">' + base + top + "</span>";
 }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function pad(n) { return String(n).padStart(2, "0"); }
@@ -401,7 +404,7 @@ BUILD.a = function (d) {
   else mid = '<div class="big">' + esc(d.time) + "</div>";
   mid += '<span class="tg ' + tag[1] + '">' + tag[0] + "</span>";
   var pk = d.pick ? pickBlock(d.pick, d.status, true) : '<div class="np">' + esc(d.note || "No pick: nothing passed the stats checks") + '</div>';
-  return '<div class="lgl">' + logoHtml(d) + "<span>" + flagHtml(d.cc) + esc(d.country) + " &middot; " + esc(d.league) + "</span></div>" + '<div class="mh"><div class="tmx">' + teamMark(d.home, d.home_logo_url) + "<b>" + esc(d.home) + '</b></div><div class="mid">' + mid + '</div><div class="tmx">' + teamMark(d.away, d.away_logo_url) + "<b>" + esc(d.away) + "</b></div></div>" +
+  return '<div class="lgl">' + logoHtml(d) + "<span>" + esc(d.country) + " &middot; " + esc(d.league) + "</span></div>" + '<div class="mh"><div class="tmx">' + teamMark(d.home, d.home_logo_url) + "<b>" + esc(d.home) + '</b></div><div class="mid">' + mid + '</div><div class="tmx">' + teamMark(d.away, d.away_logo_url) + "<b>" + esc(d.away) + "</b></div></div>" +
     '<div class="meta">' + esc(fmtDate(d.date)) + " &middot; " + esc(d.time) + " (Nigeria time)</div>" + pk;
 };
 
