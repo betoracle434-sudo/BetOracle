@@ -3,9 +3,10 @@
 Flags: small images from flagcdn.com, chosen by ISO code (England, Scotland, Wales have their own).
 Competition logos, in this order:
   1. a logo URL that the stats API sends with the fixture, if it sends one;
-  2. a file you add yourself: static/logos/<slug>.png (the slug is sent to the page as "lslug" only when
+  2. the logo sportapi.ai serves for the competition, downloaded once through /api/leaguelogo/<league id>;
+  3. a file you add yourself: static/logos/<slug>.png (the slug is sent to the page as "lslug" only when
      that file really exists, so the page never requests files that are not there);
-  3. a clean badge with the competition's letters (UCL, PL, LL ...).
+  4. a clean badge with the competition's letters (UCL, PL, LL ...).
 Club logos: sportapi.ai needs the API key to download a logo, so the browser cannot load it directly. The page
 asks our own route /api/teamlogo/<team id>, which downloads the logo once with the key and keeps it. A club
 only gets a logo link when the API says it has one (its logo field is not empty); otherwise the page shows a
@@ -133,6 +134,14 @@ def team_logo(team_id, f):
         return ""
 
 
+def league_logo(league_id):
+    """Link for a competition logo downloaded through our own route, or ''."""
+    try:
+        return "/api/leaguelogo/%d" % int(league_id)
+    except (TypeError, ValueError):
+        return ""
+
+
 def team_abbr(name):
     """Up to three initials of a club name, for the badge."""
     words = [w for w in re.findall(r"[A-Za-z0-9]+", name or "") if w.lower() not in STOP]
@@ -157,6 +166,7 @@ def meta(m, static_dir):
     slug = comp_slug(m.get("country", ""), m.get("league", ""))
     return {"cc": flag_code(m.get("country", "")), "abbr": abbr_for(slug, m.get("league", "")),
             "lslug": slug if slug in available(static_dir) else "", "logo": m.get("logo") or "",
+            "league_logo_url": league_logo(m.get("league_id")),
             "home_logo_url": team_logo(m.get("home_id"), m.get("home_logo")),
             "away_logo_url": team_logo(m.get("away_id"), m.get("away_logo")),
             "home_abbr": team_abbr(m.get("home_team") or m.get("home")),
