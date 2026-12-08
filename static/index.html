@@ -28,7 +28,9 @@ button,input,select{font:inherit;color:inherit}
 .d b{font-size:17px}
 .d.on{background:var(--red)}
 .d.on small{opacity:1}
-.cal{flex:0 0 auto;width:54px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font-size:12px;padding:0 2px}
+.calw{position:sticky;right:0;z-index:2;flex:0 0 auto;width:54px;border-radius:10px;background:var(--navy);box-shadow:inset 0 0 0 100px rgba(255,255,255,.1),-8px 0 8px var(--navy);display:flex;align-items:center;justify-content:center;color:#fff}
+.calw svg{width:24px;height:24px;pointer-events:none}
+.cal{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;cursor:pointer}
 .tools{max-width:680px;margin:0 auto;padding:8px 12px 0}
 .tools input{width:100%;height:42px;padding:0 14px;border:2px solid var(--bd2);border-radius:21px;background:var(--sf);transition:border-color .2s}
 .tools input:focus{outline:none;border-color:var(--red)}
@@ -47,7 +49,9 @@ h1{font-size:19px;margin:10px 0 0;letter-spacing:-.2px}
 .lh small{display:block;font-size:12px;color:var(--t2)}
 .lh b{font-size:15px}
 .lgi{flex:0 0 auto;width:36px;height:36px;border-radius:6px;background:var(--mut);border:1px solid var(--bd);display:inline-flex;align-items:center;justify-content:center;overflow:hidden;font-size:9px;font-weight:800;letter-spacing:.2px;color:var(--tx);line-height:1}
+.lgi{position:relative}
 .lgi img{width:100%;height:100%;object-fit:cover;display:block}
+.lgi .lgt{position:absolute;inset:0}
 .flag{width:18px;height:13px;object-fit:cover;border-radius:2px;vertical-align:-2px;margin-right:5px;box-shadow:0 0 0 1px var(--bd)}
 .cr{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:20px;height:20px;margin-right:6px;vertical-align:middle;border-radius:50%;background:var(--mut);color:var(--t2);font-size:8px;font-weight:800;line-height:1;overflow:hidden}
 .cr img{width:100%;height:100%;object-fit:contain;display:block}
@@ -268,14 +272,16 @@ function load(date) {
 
 /* ---------- date strip and status chips ---------- */
 function buildDates() {
-  var box = $("#dates"), keep = box.scrollLeft, h = "", base = parse(TODAY);
-  for (var i = 0; i < 14; i++) {
-    var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i), ds = iso(d);
-    var wk = i === 0 ? "Today" : (i === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", { weekday: "short" }));
-    h += '<button class="d' + (ds === S.date ? " on" : "") + '" type="button" data-d="' + ds + '"><small>' + wk + "</small><b>" + d.getDate() + "</b></button>";
-  }
+  var box = $("#dates"), keep = box.scrollLeft, h = "", base = parse(TODAY), list = [], seen = {};
+  for (var i = -3; i < 14; i++) { var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i); list.push({ ds: iso(d), d: d, i: i }); seen[iso(d)] = 1; }
+  if (!seen[S.date]) { list.push({ ds: S.date, d: parse(S.date), i: null }); list.sort(function (x, y) { return x.ds < y.ds ? -1 : 1; }); }
+  list.forEach(function (it) {
+    var wk = it.i === 0 ? "Today" : it.i === 1 ? "Tomorrow" : it.i === -1 ? "Yesterday"
+      : it.d.toLocaleDateString("en-GB", it.i === null ? { month: "short" } : { weekday: "short" });
+    h += '<button class="d' + (it.ds === S.date ? " on" : "") + '" type="button" data-d="' + it.ds + '"><small>' + wk + "</small><b>" + it.d.getDate() + "</b></button>";
+  });
   var last = new Date(base.getFullYear(), base.getMonth(), base.getDate() + MAX_AHEAD);
-  h += '<input class="cal" id="cal" type="date" aria-label="Pick any date" max="' + iso(last) + '" value="' + S.date + '">';
+  h += '<span class="calw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><input class="cal" id="cal" type="date" aria-label="Pick any date" max="' + iso(last) + '" value="' + S.date + '"></span>';
   box.innerHTML = h;
   box.scrollLeft = keep;
   var on = box.querySelector(".d.on");
@@ -295,16 +301,17 @@ function flagHtml(cc) {
 function logoErr(img) {
   var n = (img.getAttribute("data-n") || "").split("|").filter(Boolean);
   if (n.length) { img.setAttribute("data-n", n.slice(1).join("|")); img.src = n[0]; return; }
-  var s = document.createElement("span"); s.textContent = img.getAttribute("data-i") || "";
-  img.parentNode.replaceChild(s, img);
+  img.remove();          /* the flag (or the letters) underneath shows instead */
 }
+function flagErr(img) { img.replaceWith(document.createTextNode(img.getAttribute("data-i") || "")); }
 function logoHtml(m) {
   var u = [], ab = m.abbr || "";
   if (m.logo) u.push(m.logo);
-  if (m.league_logo_url) u.push(m.league_logo_url);
   if (m.lslug) u.push("/logos/" + m.lslug + ".png");
-  if (!u.length) return '<span class="lgi" aria-hidden="true">' + esc(ab) + "</span>";
-  return '<span class="lgi"><img src="' + esc(u[0]) + '"' + (u.length > 1 ? ' data-n="' + esc(u.slice(1).join("|")) + '"' : "") + ' data-i="' + esc(ab) + '" alt="" loading="lazy" decoding="async" onerror="logoErr(this)"></span>';
+  /* under the logo: the country flag inside the badge, or the letters when there is no flag */
+  var base = m.cc ? '<img class="lgf" src="https://flagcdn.com/w80/' + esc(m.cc) + '.png" srcset="https://flagcdn.com/w160/' + esc(m.cc) + '.png 2x" data-i="' + esc(ab) + '" alt="" decoding="async" onerror="flagErr(this)">' : esc(ab);
+  var top = u.length ? '<img class="lgt" src="' + esc(u[0]) + '"' + (u.length > 1 ? ' data-n="' + esc(u.slice(1).join("|")) + '"' : "") + ' alt="" decoding="async" onerror="logoErr(this)">' : "";
+  return '<span class="lgi" aria-hidden="true">' + base + top + "</span>";
 }
 function crestErr(img) {
   var s = document.createElement("span"); s.textContent = img.getAttribute("data-i") || "";
@@ -350,7 +357,7 @@ function render() {
   order.sort();
   $("#list").innerHTML = order.map(function (k, ix) {
     var a = g[k].sort(function (x, y) { return x.time < y.time ? -1 : 1; }), shut = S.shut[k];
-    return '<section class="lg' + (shut ? " cl" : "") + '" style="--i:' + Math.min(ix, 10) + '"><button class="lh" type="button" aria-expanded="' + !shut + '" data-k="' + esc(k) + '">' + logoHtml(a[0]) + '<i><small>' + flagHtml(a[0].cc) + esc(a[0].country) + "</small><b>" + esc(a[0].league) + '</b></i><span class="n">' + a.length + '</span><span class="ar">&#9660;</span></button><div class="ms"><div>' + a.map(rowHtml).join("") + "</div></div></section>";
+    return '<section class="lg' + (shut ? " cl" : "") + '" style="--i:' + Math.min(ix, 10) + '"><button class="lh" type="button" aria-expanded="' + !shut + '" data-k="' + esc(k) + '">' + logoHtml(a[0]) + '<i><small>' + esc(a[0].country) + "</small><b>" + esc(a[0].league) + '</b></i><span class="n">' + a.length + '</span><span class="ar">&#9660;</span></button><div class="ms"><div>' + a.map(rowHtml).join("") + "</div></div></section>";
   }).join("");
   $("#list").classList.toggle("enter", !!S.anim); S.anim = false;
 }
