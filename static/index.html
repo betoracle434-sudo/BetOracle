@@ -49,6 +49,10 @@ h1{font-size:19px;margin:10px 0 0;letter-spacing:-.2px}
 .lgi{flex:0 0 auto;width:26px;height:26px;border-radius:6px;background:var(--mut);border:1px solid var(--bd);display:inline-flex;align-items:center;justify-content:center;overflow:hidden;font-size:9px;font-weight:800;letter-spacing:.2px;color:var(--tx);line-height:1}
 .lgi img{width:100%;height:100%;object-fit:contain;padding:2px;display:block}
 .flag{width:18px;height:13px;object-fit:cover;border-radius:2px;vertical-align:-2px;margin-right:5px;box-shadow:0 0 0 1px var(--bd)}
+.cr{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:20px;height:20px;margin-right:6px;vertical-align:middle;border-radius:50%;background:var(--mut);color:var(--t2);font-size:8px;font-weight:800;line-height:1;overflow:hidden}
+.cr img{width:100%;height:100%;object-fit:contain;display:block}
+.tn div{display:flex;align-items:center;min-width:0}
+.tn div span.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .n{font-size:12px;color:var(--t2);background:var(--mut);padding:1px 8px;border-radius:10px}
 .ar{font-size:12px;color:var(--t2);transition:transform .15s}
 .lg.cl .ar{transform:rotate(-90deg)}
@@ -301,6 +305,15 @@ function logoHtml(m) {
   if (!u.length) return '<span class="lgi" aria-hidden="true">' + esc(ab) + "</span>";
   return '<span class="lgi"><img src="' + esc(u[0]) + '"' + (u[1] ? ' data-n="' + esc(u[1]) + '"' : "") + ' data-i="' + esc(ab) + '" alt="" loading="lazy" decoding="async" onerror="logoErr(this)"></span>';
 }
+function crestErr(img) {
+  var s = document.createElement("span"); s.textContent = img.getAttribute("data-i") || "";
+  img.parentNode.replaceChild(s, img);
+}
+function crest(url, ab) {
+  ab = ab || "";
+  if (!url) return '<span class="cr" aria-hidden="true">' + esc(ab) + "</span>";
+  return '<span class="cr" aria-hidden="true"><img src="' + esc(url) + '" data-i="' + esc(ab) + '" alt="" loading="lazy" decoding="async" onerror="crestErr(this)"></span>';
+}
 function pickHtml(m) {
   var p = m.pick;
   if (!p) return '<div class="np">' + esc(m.note || "No pick: nothing passed the stats checks") + '</div>';
@@ -314,7 +327,7 @@ function rowHtml(m) {
     : m.status === "postponed" ? '<span class="tg pp">Postponed</span>'
     : '<span class="tg">Scheduled</span>';
   var sc = m.score ? m.score.split("-") : null;
-  return '<a class="m" href="match.html?id=' + encodeURIComponent(m.id) + '"><div class="mt"><div><div class="tm">' + esc(m.time) + "</div>" + tg + '</div><div class="tn"><div>' + esc(m.home) + "</div><div>" + esc(m.away) + '</div></div><div class="sc">' + (sc ? "<div>" + esc(sc[0]) + "</div><div>" + esc(sc[1]) + "</div>" : "") + "</div></div>" + pickHtml(m) + "</a>";
+  return '<a class="m" href="match.html?id=' + encodeURIComponent(m.id) + '"><div class="mt"><div><div class="tm">' + esc(m.time) + "</div>" + tg + '</div><div class="tn"><div>' + crest(m.home_logo_url, m.home_abbr) + '<span class="nm">' + esc(m.home) + '</span></div><div>' + crest(m.away_logo_url, m.away_abbr) + '<span class="nm">' + esc(m.away) + '</span></div></div><div class="sc">' + (sc ? "<div>" + esc(sc[0]) + "</div><div>" + esc(sc[1]) + "</div>" : "") + "</div></div>" + pickHtml(m) + "</a>";
 }
 function render() {
   var d = S.data; if (!d) return;
