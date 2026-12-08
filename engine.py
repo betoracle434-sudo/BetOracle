@@ -259,3 +259,38 @@ def settle(key, hs, as_):
         "ts_away": as_ > 0,
     }[key]
     return "won" if ok else "lost"
+
+
+# ---------------------------------------------------------------------------
+# DIAGNOSTICS (used by the debug pages and the logs)
+# ---------------------------------------------------------------------------
+def results_debug(results, slug, name):
+    """What a team's results list really contains: how many rows, how many are finished with a score,
+    how many of those belong to this team, and the status words seen. Nothing here lowers any threshold."""
+    statuses = sorted({str(m.get("status")) for m in results})
+    fin = [m for m in results
+           if m.get("status") in FIN and m.get("home_score") is not None and m.get("away_score") is not None]
+    usable = 0
+    for m in fin:
+        if (m.get("home_slug") == slug or m.get("home_team") == name
+                or m.get("away_slug") == slug or m.get("away_team") == name):
+            usable += 1
+    return {"results": len(results), "finished": len(fin), "usable": usable, "statuses": statuses[:6]}
+
+
+def market_table(h, a):
+    """Every market with its score and margin under the normal and the relaxed check (for the trace page)."""
+    rows = []
+    for k in KEYS:
+        s, l = score_market(k, h, a, False), score_market(k, h, a, True)
+        rows.append({"key": k, "score": round(s["score"], 3), "margin": round(s["margin"], 3), "pass": s["strong"],
+                     "relaxed_pass": l["strong"]})
+    return {"over15_gate": o15_ok(h, a, False), "over15_gate_relaxed": o15_ok(h, a, True), "markets": rows}
+
+
+def explain_no_pick(home, away, h, a):
+    """Why a match with good data got no pick: (code, text)."""
+    if not o15_ok(h, a, True):
+        return "over15_failed", (f"Over 1.5 check failed: {home} {h['o15c']}/{h['n']}, "
+                                 f"{away} {a['o15c']}/{a['n']} games with 2+ goals")
+    return "no_market_passed", "the Over 1.5 check passed, but no market met its threshold"
