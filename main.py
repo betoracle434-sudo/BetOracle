@@ -10,7 +10,6 @@ Environment variables (Render -> Environment):
   UPSTASH_REDIS_REST_URL       Upstash database REST URL
   UPSTASH_REDIS_REST_TOKEN     Upstash database REST token
   ADMIN_KEY                    any secret word; lets you open /api/debug/... (optional)
-  TEAM_LOGO_BASE              folder URL where club logo files (wiki2-123.png) are hosted; empty = initials badges
   MAX_PICKS_PER_RUN            matches analysed per cycle (default 30; lower it to save API calls)
   ANALYSE_DAYS                 how many days ahead get picks (default 2: today and tomorrow)
   LOOP_MINUTES                 background cycle length (default 30)
@@ -21,12 +20,14 @@ import re
 import json
 import time
 import hashlib
+import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import httpx
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 import engine
@@ -875,6 +876,79 @@ def api_match(mid: str):
     if not m:
         raise HTTPException(404, "match not found")
     return detail(m)
+
+
+# ---------------------------------------------------------------------------
+# CLUB LOGOS: sportapi.ai needs the API key, so the page asks us and we download each logo once
+# ---------------------------------------------------------------------------
+LOGO_DIR = os.path.join(tempfile.gettempdir(), "betoracle_logos")
+_LOGO_MEM = {}          # team id -> (bytes, content type) or None when the team has no logo
+_LOGO_MISS = {}         # team id -> time of the last failed try (a missing logo is not asked again for a day)
+
+
+def _sniff(b):
+    if b[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if b[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if b[:4] == b"GIF8":
+        return "image/gif"
+    if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        return "image/webp"
+    if b.lstrip()[:5] in (b"<?xml", b"<svg ") or b.lstrip()[:4] == b"<svg":
+        return "image/svg+xml"
+    return None
+
+
+def team_logo_bytes(tid):
+    """(bytes, content type) for a team logo, or None. Memory first, then disk, then one call to sportapi.ai."""
+    if tid in _LOGO_MEM:
+        return _LOGO_MEM[tid]
+    path = os.path.join(LOGO_DIR, str(tid))
+    try:
+        with open(path, "rb") as fh:
+            b = fh.read()
+        ct = _sniff(b)
+        if ct:
+            _LOGO_MEM[tid] = (b, ct)
+            return _LOGO_MEM[tid]
+    except OSError:
+        pass
+    if time.time() - _LOGO_MISS.get(tid, 0) < 86400:
+        return None
+    if _LIM["day"] == utc_day() or calls_today() >= SPORTAPI_DAILY_LIMIT * 0.95:
+        return None                       # keep the daily budget for picks; the badge is shown instead
+    store_incr("calls:" + utc_day())
+    try:
+        r = http.get(f"{SA_BASE}/teams/{tid}/logo", headers={"X-Api-Key": os.getenv("SPORTAPI_KEY", "")})
+    except Exception as e:
+        print("LOGO ERROR:", tid, type(e).__name__, e, flush=True)
+        return None
+    if r.status_code == 429:
+        _LIM["day"] = utc_day()
+        return None
+    ct = _sniff(r.content) if r.status_code == 200 else None
+    if not ct:
+        _LOGO_MISS[tid] = time.time()
+        return None
+    _LOGO_MEM[tid] = (r.content, ct)
+    try:
+        os.makedirs(LOGO_DIR, exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(r.content)
+    except OSError:
+        pass
+    return _LOGO_MEM[tid]
+
+
+@app.get("/api/teamlogo/{tid}")
+def api_team_logo(tid: int):
+    got = team_logo_bytes(tid) if 0 < tid < 10**10 else None
+    if not got:
+        raise HTTPException(404, "no logo")
+    return Response(content=got[0], media_type=got[1],
+                    headers={"Cache-Control": "public, max-age=2592000",
+                             "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
 
 
 @app.get("/health")
