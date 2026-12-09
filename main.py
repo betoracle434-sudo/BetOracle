@@ -19,6 +19,7 @@ import os
 import re
 import json
 import time
+import base64
 import hashlib
 import tempfile
 import threading
@@ -33,6 +34,12 @@ from fastapi.staticfiles import StaticFiles
 import engine
 import logos
 
+
+def env(name, default=""):
+    """Environment value with hidden spaces and new lines removed (they break URLs and headers)."""
+    return (os.getenv(name, default) or "").strip()
+
+
 # ===========================================================================
 # SETTINGS
 # ===========================================================================
@@ -41,11 +48,11 @@ GA_BASE = "https://api.goal-api.com/v1"
 STATS_TTL = 21600            # team results and tables are reused for 6 hours
 H2H_TTL = 604800             # head-to-head is reused for 7 days
 DOC_TTL = 120 * 86400        # saved days are kept for 120 days
-MAX_PICKS_PER_RUN = int(os.getenv("MAX_PICKS_PER_RUN", "30"))
-ANALYSE_DAYS = int(os.getenv("ANALYSE_DAYS", "2"))
-LOOP_SECONDS = int(os.getenv("LOOP_MINUTES", "30")) * 60
-ADMIN_KEY = os.getenv("ADMIN_KEY", "")
-SPORTAPI_DAILY_LIMIT = int(os.getenv("SPORTAPI_DAILY_LIMIT", "1000"))   # set this to your plan's daily limit
+MAX_PICKS_PER_RUN = int(env("MAX_PICKS_PER_RUN", "30"))
+ANALYSE_DAYS = int(env("ANALYSE_DAYS", "2"))
+LOOP_SECONDS = int(env("LOOP_MINUTES", "30")) * 60
+ADMIN_KEY = env("ADMIN_KEY")
+SPORTAPI_DAILY_LIMIT = int(env("SPORTAPI_DAILY_LIMIT", "1000"))   # set this to your plan's daily limit
 API_RESERVE = 0.2            # keep 20% of the daily limit free for visitors and match details
 ENGINE_V = 2                 # raise this to make every no-pick match be checked again with new logic
 MAX_NODATA_TRIES = 2         # a match with missing data is retried at most this many times
@@ -86,8 +93,8 @@ def utc_day():
 # ===========================================================================
 # STORAGE: Upstash Redis (survives restarts), or memory when it is not set up
 # ===========================================================================
-U_URL = os.getenv("UPSTASH_REDIS_REST_URL", "").rstrip("/")
-U_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN", "")
+U_URL = env("UPSTASH_REDIS_REST_URL").rstrip("/")
+U_TOKEN = env("UPSTASH_REDIS_REST_TOKEN")
 PERSISTENT = bool(U_URL and U_TOKEN)
 _MEM = {}
 _MEM_LOCK = threading.Lock()
@@ -180,7 +187,7 @@ _LIM = {"day": None}
 
 def sa_raw(path):
     store_incr("calls:" + utc_day())      # only real calls get here; cache hits do not
-    r = http.get(SA_BASE + path, headers={"X-Api-Key": os.getenv("SPORTAPI_KEY", "")})
+    r = http.get(SA_BASE + path, headers={"X-Api-Key": env("SPORTAPI_KEY")})
     if r.status_code == 429:
         raise Limit()
     if r.status_code == 404:
@@ -194,7 +201,7 @@ def sa(path, ttl):
 
 
 def ga_get(path, params=None):
-    key = os.getenv("GOALAPI_KEY", "")
+    key = env("GOALAPI_KEY")
     if not key:
         raise RuntimeError("no backup key set (GOALAPI_KEY)")
     r = http.get(GA_BASE + path, headers={"Authorization": "Bearer " + key}, params=params)
@@ -274,7 +281,7 @@ def ga_fixtures(day):
 
 def fixtures_utc(day, ttl):
     """Normalized fixtures of one UTC day. None when no API could answer (the old data is kept)."""
-    if (_LIM["day"] != utc_day() and os.getenv("FORCE_BACKUP") != "1"
+    if (_LIM["day"] != utc_day() and env("FORCE_BACKUP") != "1"
             and calls_today() < SPORTAPI_DAILY_LIMIT * 0.95):
         try:
             raw = sa(f"/fixtures/date/{day}", ttl).get("data") or []
@@ -892,7 +899,8 @@ def api_match(mid: str):
 
 
 # ---------------------------------------------------------------------------
-# CLUB LOGOS: sportapi.ai needs the API key, so the page asks us and we download each logo once
+# CLUB LOGOS: sportapi.ai needs the API key, so the page asks us and we download each logo once.
+# Logos are also saved in Redis, so a redeploy does not download them again.
 # ---------------------------------------------------------------------------
 LOGO_DIR = os.path.join(tempfile.gettempdir(), "betoracle_logos")
 _LOGO_MEM = {}          # ("teams", 311) -> (bytes, content type)
@@ -915,8 +923,8 @@ def _sniff(b):
 
 
 def logo_bytes(kind, rid):
-    """(bytes, content type) for a team or league logo, or None. Memory, then disk, then one call to sportapi.ai.
-    If the first 6 tries of a kind all fail, that kind is switched off for a day so no calls are wasted."""
+    """(bytes, content type) for a team or league logo, or None. Memory, then disk, then Redis, then one call to
+    sportapi.ai. If the first 6 tries of a kind all fail, that kind is switched off for a day so no calls are wasted."""
     key = (kind, rid)
     if key in _LOGO_MEM:
         return _LOGO_MEM[key]
@@ -930,6 +938,16 @@ def logo_bytes(kind, rid):
             return _LOGO_MEM[key]
     except OSError:
         pass
+    # saved in Redis by an earlier run (survives redeploys)
+    v = store_get(f"logo:{kind}:{rid}")
+    if v:
+        try:
+            _LOGO_MEM[key] = (base64.b64decode(v["b"]), v["ct"])
+            return _LOGO_MEM[key]
+        except Exception:
+            pass
+    if store_get(f"logomiss:{kind}:{rid}"):
+        return None
     if time.time() - _LOGO_MISS.get(key, 0) < 86400:
         return None
     st = _LOGO_STAT[kind]
@@ -939,7 +957,7 @@ def logo_bytes(kind, rid):
         return None                       # keep the daily budget for picks; the badge is shown instead
     store_incr("calls:" + utc_day())
     try:
-        r = http.get(f"{SA_BASE}/{kind}/{rid}/logo", headers={"X-Api-Key": os.getenv("SPORTAPI_KEY", "")})
+        r = http.get(f"{SA_BASE}/{kind}/{rid}/logo", headers={"X-Api-Key": env("SPORTAPI_KEY")})
     except Exception as e:
         print("LOGO ERROR:", kind, rid, type(e).__name__, e, flush=True)
         return None
@@ -949,12 +967,14 @@ def logo_bytes(kind, rid):
     ct = _sniff(r.content) if r.status_code == 200 else None
     if not ct:
         _LOGO_MISS[key] = time.time()
+        store_set(f"logomiss:{kind}:{rid}", 1, 86400)
         st["fail"] += 1
         if st["ok"] == 0 and st["fail"] >= 6:
             st["off"] = time.time() + 86400
             print(f"LOGO: {kind} logos switched off for a day (6 tries failed, last status {r.status_code})", flush=True)
         return None
     st["ok"] += 1
+    store_set(f"logo:{kind}:{rid}", {"ct": ct, "b": base64.b64encode(r.content).decode()})
     _LOGO_MEM[key] = (r.content, ct)
     try:
         os.makedirs(LOGO_DIR, exist_ok=True)
@@ -1004,7 +1024,7 @@ def debug_status(key: str = ""):
             "with_pick": sum(1 for m in ms if m.get("pick")),
             "checked_no_pick": sum(1 for m in ms if (m.get("an") or {}).get("v") == ENGINE_V and not m.get("pick")),
             "sportapi_limit_day": _LIM["day"], "analysis_running": _AN["running"],
-            "has_sportapi_key": bool(os.getenv("SPORTAPI_KEY")), "has_goalapi_key": bool(os.getenv("GOALAPI_KEY"))}
+            "has_sportapi_key": bool(env("SPORTAPI_KEY")), "has_goalapi_key": bool(env("GOALAPI_KEY"))}
 
 
 @app.get("/api/debug/raw")
@@ -1047,7 +1067,7 @@ def debug_logos(key: str = "", date: str = "", league_id: int = 0):
         for path in (f"/leagues/{league_id}", f"/leagues/{league_id}/logo", f"/leagues/{league_id}/image",
                      f"/leagues/{league_id}/icon", "/leagues"):
             try:
-                r = http.get(SA_BASE + path, headers={"X-Api-Key": os.getenv("SPORTAPI_KEY", "")})
+                r = http.get(SA_BASE + path, headers={"X-Api-Key": env("SPORTAPI_KEY")})
                 tests.append({"path": path, "status": r.status_code, "type": r.headers.get("content-type"),
                               "bytes": len(r.content), "image": logos_sniff(r.content),
                               "start": r.text[:700] if "json" in (r.headers.get("content-type") or "") else None})
