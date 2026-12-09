@@ -437,12 +437,10 @@ function inLeague(d) {
   return d.form.home.concat(d.form.away).some(function (m) { return sameComp(m.comp, d.league); });
 }
 function sel(list, t, side, d) {
-  if (S.mode === "all") return list;
-  var scoped = inLeague(d);
-  return list.filter(function (m) {
-    if (scoped && !sameComp(m.comp, d.league)) return false;
-    return side === "h" ? m.home === t : m.away === t;
-  });
+  if (S.mode === "all") return list.slice(0, N_LAST);
+  function venue(m) { return side === "h" ? m.home === t : m.away === t; }
+  if (inLeague(d)) return list.filter(function (m) { return sameComp(m.comp, d.league) && venue(m); });
+  return list.slice(0, N_LAST).filter(venue);
 }
 function statCol(list, t) {
   var gf = 0, ga = 0; list.forEach(function (m) { var p = pv(m, t); gf += p.gf; ga += p.ga; });
