@@ -58,8 +58,8 @@ def form_from_results(results, slug, name):
 
     rows = []
     for m in fin[:FORM_N]:
-        home = m.get("home_slug") == slug or m.get("home_team") == name
-        away = m.get("away_slug") == slug or m.get("away_team") == name
+        home = m.get("home_slug") == slug or m.get("home_team") == name or slugify(m.get("home_team")) == slug
+        away = m.get("away_slug") == slug or m.get("away_team") == name or slugify(m.get("away_team")) == slug
         if not (home or away):
             continue
         gf, ga = (m["home_score"], m["away_score"]) if home else (m["away_score"], m["home_score"])
@@ -374,8 +374,8 @@ def results_debug(results, slug, name):
            if m.get("status") in FIN and m.get("home_score") is not None and m.get("away_score") is not None]
     usable = 0
     for m in fin:
-        if (m.get("home_slug") == slug or m.get("home_team") == name
-                or m.get("away_slug") == slug or m.get("away_team") == name):
+        if (m.get("home_slug") == slug or m.get("home_team") == name or slugify(m.get("home_team")) == slug
+                or m.get("away_slug") == slug or m.get("away_team") == name or slugify(m.get("away_team")) == slug):
             usable += 1
     return {"results": len(results), "finished": len(fin), "usable": usable, "statuses": statuses[:6]}
 
