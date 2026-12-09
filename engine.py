@@ -1,16 +1,25 @@
 """BetOracle Board: prediction rules.
 
-Ported from BetOracle's own stats checks. Every pick comes from the last 10 finished matches
-of each team, and every pick must also pass the Over 1.5 check. No odds are used, so this works
-without SportyBet. Markets that need odds, half-time scores or goal minutes (1UP, 2UP,
-win either half) are NOT used, because the board must be able to mark every pick Won or Lost
-from the final score alone.
+Every pick comes from the last 10 finished matches of each team plus their head-to-head (H2H).
+No odds are used, so this works without SportyBet. Markets that need odds, half-time scores or
+goal minutes (1UP, 2UP, win either half) are NOT used, because the board must be able to mark
+every pick Won or Lost from the final score alone.
+
+Every match with enough team data gets a pick:
+  1. normal thresholds + the Over 1.5 check        -> Strong / Good
+  2. normal thresholds, Over 1.5 check not needed   -> Strong / Good
+  3. relaxed thresholds                             -> Risky
+  4. nothing passes: the closest market             -> Risky (low confidence)
+A team with fewer than THIN_N finished matches can only get a Risky pick.
 """
 import re
 import unicodedata
 
 FORM_N = 10      # last N finished matches per team
-MIN_FORM = 6     # need at least this many matches of data
+MIN_FORM = 3     # need at least this many matches of data for each team
+THIN_N = 5       # fewer matches than this: the pick is always Risky
+MIN_H2H = 3      # need at least this many finished meetings to use H2H
+H2H_WEIGHT = 0.2 # how much H2H counts in each market score (stats count the rest)
 FIN = ("FT", "AET", "PENS", "AOT")   # finished statuses used by sportapi.ai team results
 
 KEYS = ["gg", "over25", "over15", "under35", "win_home", "win_away",
@@ -89,15 +98,80 @@ def venue_record(form, venue):
 
 
 def o15_ok(h, a, loose=False):
-    """Over 1.5 check that every pick must pass."""
+    """Over 1.5 check."""
     r = 0.1 if loose else 0.0
     return min(h["o15"], a["o15"]) >= 0.6 - r and (h["o15"] + a["o15"]) / 2 >= 0.75 - r
 
 
 # ---------------------------------------------------------------------------
+# HEAD TO HEAD
+# ---------------------------------------------------------------------------
+def h2h_from_rows(rows, home, away):
+    """rows = the 'data' list of sportapi.ai /fixtures/h2h. Results are seen from the point of view of the
+    home team and away team of the match being predicted. Returns a dict, or None if fewer than MIN_H2H meetings."""
+    hs, as_ = slugify(home), slugify(away)
+    got = []
+    for r in rows or []:
+        if r.get("status") not in FIN or r.get("home_score") is None or r.get("away_score") is None:
+            continue
+        rh, ra = slugify(r.get("home_team")), slugify(r.get("away_team"))
+        try:
+            a, b = int(r["home_score"]), int(r["away_score"])
+        except Exception:
+            continue
+        if rh == hs and ra == as_:
+            gh, ga = a, b
+        elif rh == as_ and ra == hs:
+            gh, ga = b, a
+        else:
+            continue
+        got.append((str(r.get("date", "")), gh, ga))
+    got.sort(key=lambda t: t[0], reverse=True)
+    got = got[:FORM_N]
+    n = len(got)
+    if n < MIN_H2H:
+        return None
+    hw = sum(1 for _, gh, ga in got if gh > ga)
+    aw = sum(1 for _, gh, ga in got if ga > gh)
+    return {
+        "n": n, "hw": hw, "aw": aw, "d": n - hw - aw,
+        "btts": sum(1 for _, gh, ga in got if gh > 0 and ga > 0) / n,
+        "o15": sum(1 for _, gh, ga in got if gh + ga >= 2) / n,
+        "o25": sum(1 for _, gh, ga in got if gh + ga >= 3) / n,
+        "o35": sum(1 for _, gh, ga in got if gh + ga >= 4) / n,
+        "hsc": sum(1 for _, gh, ga in got if gh > 0) / n,
+        "asc": sum(1 for _, gh, ga in got if ga > 0) / n,
+        "avg": sum(gh + ga for _, gh, ga in got) / n,
+    }
+
+
+def h2h_score(key, x):
+    """How well the head-to-head supports a market (0 to 1)."""
+    n = x["n"]
+    return {
+        "gg": x["btts"],
+        "over25": x["o25"],
+        "over15": x["o15"],
+        "under35": 1 - x["o35"],
+        "dc_12": 1 - x["d"] / n,
+        "win_home": x["hw"] / n,
+        "win_away": x["aw"] / n,
+        "dc_1x": (x["hw"] + x["d"]) / n,
+        "dc_x2": (x["aw"] + x["d"]) / n,
+        "ts_home": x["hsc"],
+        "ts_away": x["asc"],
+    }[key]
+
+
+def h2h_text(home, away, x):
+    return (f" Head-to-head (last {x['n']} meetings): {home} won {x['hw']}, {x['d']} drawn, "
+            f"{away} won {x['aw']}, {x['avg']:.1f} goals per game.")
+
+
+# ---------------------------------------------------------------------------
 # SCORING
 # ---------------------------------------------------------------------------
-def score_market(key, h, a, loose=False):
+def score_market(key, h, a, loose=False, x=None):
     r = 0.1 if loose else 0.0
 
     if key == "gg":
@@ -152,6 +226,9 @@ def score_market(key, h, a, loose=False):
             score = 0.5 * (ar["w"] + ar["d"]) / an + 0.5 * (hr["d"] + hr["l"]) / hn
             thr = 0.80 - r
             ok = (ar["w"] + ar["d"]) / an >= 0.7 - r
+
+    if x:   # head-to-head counts for a part of the score
+        score = (1 - H2H_WEIGHT) * score + H2H_WEIGHT * h2h_score(key, x)
 
     return {"score": score, "margin": score - thr, "strong": ok and score >= thr}
 
@@ -210,32 +287,57 @@ def _note(key, home, away, h, a):
 # ---------------------------------------------------------------------------
 # PICKING AND SETTLING
 # ---------------------------------------------------------------------------
-def candidates(h, a, loose=False):
-    if not o15_ok(h, a, loose):
+def candidates(h, a, x=None, loose=False, gate=True):
+    """Markets that pass their checks, best first. gate=True also needs the Over 1.5 check."""
+    if gate and not o15_ok(h, a, loose):
         return []
     out = []
     for k in KEYS:
-        r = score_market(k, h, a, loose)
+        r = score_market(k, h, a, loose, x)
         if r["strong"]:
             out.append({"key": k, **r})
     out.sort(key=lambda c: -c["margin"])
     return out
 
 
-def make_pick(home, away, h, a):
-    """Best pick for a match (plus up to 3 others that also passed), or None if nothing passes.
-    Strong / Good come from the normal checks. Risky means only the relaxed check passed."""
-    cands, loose = candidates(h, a, False), False
+def make_pick(home, away, h, a, x=None):
+    """Best pick for a match (plus up to 3 others), always. Needs team form for both teams (h and a);
+    x is the head-to-head dict or None. Level: strong / good / risky."""
+    stages = [
+        (False, True, False),    # normal thresholds, Over 1.5 check passed
+        (False, False, False),   # normal thresholds, Over 1.5 check not needed
+        (True, False, True),     # relaxed thresholds: risky
+    ]
+    cands, gate_passed, risky, forced = [], False, False, False
+    for loose, gate, rk in stages:
+        cands = candidates(h, a, x, loose, gate)
+        if cands:
+            gate_passed, risky = gate, rk
+            break
     if not cands:
-        cands, loose = candidates(h, a, True), True
-    if not cands:
-        return None
+        forced, risky = True, True
+        allm = [{"key": k, **score_market(k, h, a, False, x)} for k in KEYS]
+        allm.sort(key=lambda c: -c["margin"])
+        cands = allm[:4]
+
+    thin = min(h["n"], a["n"])
+    is_thin = thin < THIN_N
 
     def pack(c):
-        level = "risky" if loose else ("strong" if c["margin"] >= 0.12 else "good")
+        level = "risky" if (risky or is_thin) else ("strong" if c["margin"] >= 0.12 else "good")
+        reason = reason_text(c["key"], home, away, h, a)
+        if gate_passed:
+            reason += _note(c["key"], home, away, h, a)
+        elif not forced:
+            reason += " The Over 1.5 check was not met, so this pick rests on the other stats and the head-to-head."
+        if forced:
+            reason += " No market met its normal threshold, so this is the closest lean. Low confidence."
+        if x:
+            reason += h2h_text(home, away, x)
+        if is_thin:
+            reason += f" One team has only {thin} recent matches of data."
         return {"key": c["key"], "label": label(c["key"], home, away), "level": level,
-                "reason": reason_text(c["key"], home, away, h, a) + _note(c["key"], home, away, h, a),
-                "result": None}
+                "reason": reason, "result": None}
 
     best = pack(cands[0])
     best["others"] = [pack(c) for c in cands[1:4]]
@@ -266,7 +368,7 @@ def settle(key, hs, as_):
 # ---------------------------------------------------------------------------
 def results_debug(results, slug, name):
     """What a team's results list really contains: how many rows, how many are finished with a score,
-    how many of those belong to this team, and the status words seen. Nothing here lowers any threshold."""
+    how many of those belong to this team, and the status words seen."""
     statuses = sorted({str(m.get("status")) for m in results})
     fin = [m for m in results
            if m.get("status") in FIN and m.get("home_score") is not None and m.get("away_score") is not None]
@@ -278,18 +380,19 @@ def results_debug(results, slug, name):
     return {"results": len(results), "finished": len(fin), "usable": usable, "statuses": statuses[:6]}
 
 
-def market_table(h, a):
+def market_table(h, a, x=None):
     """Every market with its score and margin under the normal and the relaxed check (for the trace page)."""
     rows = []
     for k in KEYS:
-        s, l = score_market(k, h, a, False), score_market(k, h, a, True)
+        s, l = score_market(k, h, a, False, x), score_market(k, h, a, True, x)
         rows.append({"key": k, "score": round(s["score"], 3), "margin": round(s["margin"], 3), "pass": s["strong"],
                      "relaxed_pass": l["strong"]})
-    return {"over15_gate": o15_ok(h, a, False), "over15_gate_relaxed": o15_ok(h, a, True), "markets": rows}
+    return {"over15_gate": o15_ok(h, a, False), "over15_gate_relaxed": o15_ok(h, a, True),
+            "h2h_used": bool(x), "markets": rows}
 
 
 def explain_no_pick(home, away, h, a):
-    """Why a match with good data got no pick: (code, text)."""
+    """Kept for the logs. make_pick now always returns a pick when both teams have enough data."""
     if not o15_ok(h, a, True):
         return "over15_failed", (f"Over 1.5 check failed: {home} {h['o15c']}/{h['n']}, "
                                  f"{away} {a['o15c']}/{a['n']} games with 2+ goals")
