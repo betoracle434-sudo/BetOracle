@@ -54,7 +54,7 @@ LOOP_SECONDS = int(env("LOOP_MINUTES", "30")) * 60
 ADMIN_KEY = env("ADMIN_KEY")
 SPORTAPI_DAILY_LIMIT = int(env("SPORTAPI_DAILY_LIMIT", "1000"))   # set this to your plan's daily limit
 API_RESERVE = 0.2            # keep 20% of the daily limit free for visitors and match details
-ENGINE_V = 2                 # raise this to make every no-pick match be checked again with new logic
+ENGINE_V = 3                 # raise this to make every no-pick match be checked again with new logic
 MAX_NODATA_TRIES = 2         # a match with missing data is retried at most this many times
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
@@ -535,6 +535,22 @@ def team_form(m, side, table):
     return f, "ok", "", tried
 
 
+def get_h2h(m):
+    """Head-to-head of the two teams (cached 7 days). None when it is missing; it never stops a pick."""
+    if m.get("src") != "sa" or m.get("home_id") is None or m.get("away_id") is None:
+        return None
+    try:
+        j = sa(f"/fixtures/h2h/{m['home_id']}/{m['away_id']}", H2H_TTL)
+    except Limit:
+        raise
+    except Exception as e:
+        print("H2H ERROR:", m.get("home"), "v", m.get("away"), type(e).__name__, e, flush=True)
+        return None
+    if j.get("_missing"):
+        return None
+    return engine.h2h_from_rows(j.get("data") or [], m["home"], m["away"])
+
+
 def analyse_one(m, trace=None):
     """('pick'|'nopick'|'nodata', code, why, pick). Raises on API trouble, so the match is tried again later.
     A match only gets a pick when BOTH teams have enough reliable data."""
@@ -552,13 +568,12 @@ def analyse_one(m, trace=None):
     if bad:
         return "nodata", bad[0][1], " | ".join(b[2] for b in bad), None
     h, a = got["home"][0], got["away"][0]
+    h2h = get_h2h(m)
     if trace is not None:
-        trace["decision"] = engine.market_table(h, a)
-    p = engine.make_pick(m["home"], m["away"], h, a)
-    if p:
-        return "pick", "ok", "", p
-    code, why = engine.explain_no_pick(m["home"], m["away"], h, a)
-    return "nopick", code, why, None
+        trace["h2h"] = h2h
+        trace["decision"] = engine.market_table(h, a, h2h)
+    p = engine.make_pick(m["home"], m["away"], h, a, h2h)
+    return "pick", "ok", "", p
 
 
 def pending_matches():
