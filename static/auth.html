@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign in | BetOracle</title>
+<script src="theme.js"></script>
+<link rel="icon" href="data:image/jpeg;base64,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">
+<style>
+:root{--navy:#0b1e3f;--bg:#fff;--sf:#fff;--mut:#f1f3f7;--tx:#162036;--t2:#5f6b82;--bd:#e3e7ef;--bd2:#c3cbdd;--no:#c0332a;--ok:#14733f;--chip:#0b1e3f;--red:#e63b2e;--pitch:#14733f}
+@media(prefers-color-scheme:dark){:root{--navy:#050505;--bg:#000;--sf:#0d0d0d;--mut:#1a1a1a;--tx:#f2f2f2;--t2:#9a9a9a;--bd:#262626;--bd2:#3a3a3a;--no:#ff7a70;--ok:#5fd49a;--chip:#e63b2e;--pitch:#0f3d27}}
+:root[data-theme=light]{--pitch:#14733f}:root[data-theme=dark]{--pitch:#0f3d27}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden}
+.bg i{position:absolute;width:300px;height:300px;border-radius:50%;filter:blur(70px);opacity:.28;animation:float 14s ease-in-out infinite alternate}
+.bg i:nth-child(1){background:var(--red);top:-80px;left:-90px}
+.bg i:nth-child(2){background:#2a5bd7;bottom:-100px;right:-100px;animation-delay:-5s}
+.bg i:nth-child(3){background:var(--red);bottom:25%;left:55%;width:180px;height:180px;opacity:.16;animation-delay:-9s}
+main.a-w{max-width:440px;margin:0 auto;padding:14px 14px 0}
+.brand{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0;font-weight:800;font-size:20px;letter-spacing:-.3px;animation:drop .6s cubic-bezier(.2,.8,.2,1) both}
+.brand img{width:36px;height:36px;border-radius:9px}
+.scene{display:block;width:100%;height:auto;margin:4px 0 0;border-radius:18px;border:1px solid var(--bd);background:var(--pitch);animation:rise .7s .1s cubic-bezier(.2,.8,.2,1) both}
+.net{stroke:#fff;stroke-opacity:.35;animation:net 4s infinite}
+.pl{stroke:#fff;stroke-opacity:.3;fill:none}
+.gb{transform-box:fill-box;transform-origin:center;animation:ball 4s infinite}
+.bd{transform-box:fill-box;transform-origin:center;animation:badge 4s infinite}
+.xh{margin:14px 0 12px;animation:rise .6s .2s cubic-bezier(.2,.8,.2,1) both}
+.xh img{display:none}
+.xh h1{transition:opacity .25s}.xh p{transition:opacity .25s}
+.a-card{padding:16px;background:var(--sf);border:1px solid var(--bd);border-radius:20px;box-shadow:0 14px 40px rgba(0,0,0,.12);animation:rise .7s .3s cubic-bezier(.2,.8,.2,1) both}
+.a-tabs{position:relative;display:flex;padding:3px;background:var(--mut);border-radius:22px}
+.a-tabs b{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:19px;background:var(--chip);transition:transform .35s cubic-bezier(.3,1.3,.5,1)}
+.a-tabs.up b{transform:translateX(100%)}
+.a-tabs button{position:relative;flex:1;height:38px;border:0;background:transparent;font-weight:700;cursor:pointer;transition:color .3s}
+.a-tabs button.on{color:#fff}
+.a-st{display:grid;overflow:hidden;margin-top:6px}
+.a-p{grid-area:1/1;opacity:0;visibility:hidden;pointer-events:none;transform:translateX(50px);transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1),visibility .45s}
+.a-p.on{opacity:1;visibility:visible;pointer-events:auto;transform:none}
+.a-p.l{transform:translateX(-50px)}
+.fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .4s cubic-bezier(.2,.8,.2,1),opacity .35s}
+.fold.on{grid-template-rows:1fr;opacity:1}.fold>div{overflow:hidden;min-height:0}
+.a-l{display:block;margin:12px 0 4px;font-size:13px;color:var(--t2);font-weight:600}
+.a-i{width:100%;height:48px;padding:0 14px;border:2px solid var(--bd2);border-radius:14px;background:var(--sf);transition:border-color .2s,box-shadow .25s,transform .2s}
+.a-i:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 4px rgba(230,59,46,.15);transform:translateY(-1px)}
+.a-w2{position:relative}.a-w2 button{position:absolute;right:6px;top:6px;height:36px;padding:0 10px;border:0;background:transparent;color:var(--t2);font-weight:700;cursor:pointer}
+.a-ck{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:13px;color:var(--t2)}
+.a-ck input{margin-top:2px;width:18px;height:18px;accent-color:var(--red)}
+.a-e{min-height:20px;margin-top:10px;color:var(--no);font-size:13px}
+.a-e.s{animation:shake .4s}
+.a-b{position:relative;overflow:hidden;width:100%;height:50px;margin-top:6px;border:0;border-radius:25px;background:var(--red);color:#fff;font-weight:700;font-size:16px;cursor:pointer;transition:transform .15s,opacity .2s}
+.a-b::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-100%);animation:sheen 3.2s infinite}
+.a-b:active{transform:scale(.97)}.a-b:disabled{opacity:.7}
+.a-b .sp{display:none;width:20px;height:20px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;margin:auto;animation:spin .7s linear infinite}
+.a-b.ld span{display:none}.a-b.ld .sp{display:block}
+.a-t{display:block;width:100%;margin-top:10px;padding:8px;border:0;background:transparent;color:var(--t2);font-weight:600;cursor:pointer}
+.a-t u{color:var(--red);text-decoration:none;font-weight:700}.a-t:disabled{opacity:.6}
+.env{display:block;width:64px;height:64px;margin:6px auto 0;animation:bob 2.4s ease-in-out infinite}
+.a-c{text-align:center}.a-c h2{margin:6px 0 2px;font-size:19px}.a-c p{margin:0;color:var(--t2);font-size:14px;overflow-wrap:anywhere}
+.a-o{display:flex;gap:8px;justify-content:center;margin:16px 0 4px}
+.a-o input{width:46px;height:56px;padding:0;border:2px solid var(--bd2);border-radius:14px;background:var(--sf);text-align:center;font-size:24px;font-weight:800;transition:border-color .2s,transform .2s,box-shadow .2s}
+.a-o input:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 4px rgba(230,59,46,.15);transform:translateY(-3px)}
+.a-o input.f{border-color:var(--chip);animation:pop .25s}
+.a-p.on .a-o input{animation:pop .5s both}
+.a-p.on .a-o input:nth-child(2){animation-delay:.05s}.a-p.on .a-o input:nth-child(3){animation-delay:.1s}.a-p.on .a-o input:nth-child(4){animation-delay:.15s}.a-p.on .a-o input:nth-child(5){animation-delay:.2s}.a-p.on .a-o input:nth-child(6){animation-delay:.25s}
+.a-o.er{animation:shake .4s}.a-o.er input{border-color:var(--no)}
+.ok{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+.ok.on{opacity:1;visibility:visible}
+.ok svg{width:110px;height:110px}.ok circle{fill:none;stroke:var(--ok);stroke-width:5;stroke-dasharray:283;stroke-dashoffset:283;transform:rotate(-90deg);transform-origin:center}
+.ok path{fill:none;stroke:var(--ok);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60}
+.ok.on circle{animation:draw .6s .15s forwards}.ok.on path{animation:draw .4s .65s forwards}
+.ok b{font-size:22px;opacity:0}.ok.on b{animation:rise .5s .9s forwards}
+.ft{margin:18px 0 0;font-size:12px;color:var(--t2);text-align:center}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes drop{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
+@keyframes float{to{transform:translate(60px,50px) scale(1.2)}}
+@keyframes sheen{0%,55%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes net{0%,58%{stroke-opacity:.35}62%{stroke-opacity:1}100%{stroke-opacity:.35}}
+@keyframes ball{0%{opacity:0}8%,66%{opacity:1}78%,100%{opacity:0}}
+@keyframes badge{0%,62%{opacity:0;transform:scale(.5)}68%{opacity:1;transform:scale(1.12)}72%,92%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.9)}}
+@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+<div class="bg"><i></i><i></i><i></i></div>
+<main class="a-w">
+  <div class="brand"><img alt="" src="data:image/jpeg;base64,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">BetOracle</div>
+  <svg class="scene" viewBox="0 0 320 150" role="img" aria-label="Animation of a football scoring and a winning pick">
+    <rect x="8" y="8" width="304" height="134" rx="10" class="pl"/><path d="M160 8v134" class="pl"/><circle cx="160" cy="75" r="22" class="pl"/>
+    <rect x="270" y="45" width="42" height="60" class="net" fill="none" stroke-width="2"/>
+    <path d="M281 45v60M292 45v60M270 60h42M270 75h42M270 90h42" class="net" stroke-width="1"/>
+    <g class="gb"><circle r="8" fill="#fff" stroke="#0b1e3f" stroke-width="1.5"/><path d="M-3-3l3-2 3 2-1 4h-4z" fill="#0b1e3f"/>
+      <animateMotion dur="4s" repeatCount="indefinite" path="M40,118 Q140,-8 268,70" keyPoints="0;0;1;1" keyTimes="0;.1;.6;1" calcMode="linear"/></g>
+    <g class="bd"><rect x="92" y="52" width="136" height="40" rx="20" fill="#fff"/><circle cx="116" cy="72" r="11" fill="#14733f"/><path d="M110 72l4 4 8-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="134" y="77" font-size="14" font-weight="800" fill="#162036" font-family="Arial,sans-serif">Pick won</text></g>
+  </svg>
+  <div class="xh"><h1 id="h" style="text-align:center">Welcome back</h1><p id="p" style="text-align:center">Sign in to save your settings and favourites.</p></div>
+  <div class="a-card">
+    <div class="a-tabs" id="tabs"><b></b><button type="button" id="t-in" class="on">Sign in</button><button type="button" id="t-up">Sign up</button></div>
+    <div class="a-st">
+      <div class="a-p on" id="pf">
+        <div class="fold" id="fn"><div><label class="a-l" for="name">Name</label><input class="a-i" id="name" autocomplete="name"></div></div>
+        <label class="a-l" for="email">Email</label><input class="a-i" id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none">
+        <label class="a-l" for="pw">Password</label>
+        <div class="a-w2"><input class="a-i" id="pw" type="password" autocomplete="current-password"><button type="button" id="eye">Show</button></div>
+        <div class="fold" id="fu"><div>
+          <label class="a-ck"><input type="checkbox" id="age"><span>I am 18 or older.</span></label>
+          <label class="a-ck"><input type="checkbox" id="mk" checked><span>Email me the daily picks and BetOracle news. I can unsubscribe any time.</span></label>
+        </div></div>
+        <div class="a-e" id="err" role="alert"></div>
+        <button class="a-b" id="go" type="button"><span id="gt">Sign in</span><i class="sp"></i></button>
+      </div>
+      <div class="a-p" id="pc">
+        <div class="a-c">
+          <svg class="env" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="14" width="52" height="38" rx="7" fill="var(--mut)" stroke="var(--chip)" stroke-width="3"/><path d="M8 18l24 18 24-18" stroke="var(--red)" stroke-width="3.5"/></svg>
+          <h2>Enter your code</h2><p>We sent a 6-digit code to <b id="sent"></b></p>
+        </div>
+        <div class="a-o" id="otp"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Digit 1"><input inputmode="numeric" maxlength="1" aria-label="Digit 2"><input inputmode="numeric" maxlength="1" aria-label="Digit 3"><input inputmode="numeric" maxlength="1" aria-label="Digit 4"><input inputmode="numeric" maxlength="1" aria-label="Digit 5"><input inputmode="numeric" maxlength="1" aria-label="Digit 6"></div>
+        <div class="a-e" id="oerr" role="alert" style="text-align:center"></div>
+        <button class="a-b" id="vf" type="button"><span>Verify and continue</span><i class="sp"></i></button>
+        <button class="a-t" id="rs" type="button" disabled>Resend code</button>
+        <button class="a-t" id="wr" type="button">Wrong email? <u>Change it</u></button>
+      </div>
+    </div>
+  </div>
+  <p class="ft">Picks come from team form and head-to-head stats. No odds and no booking codes. Bet responsibly, 18+ only.</p>
+  <div style="height:calc(36px + env(safe-area-inset-bottom))"></div>
+</main>
+<div class="ok" id="ok"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><path d="M30 52l14 14 27-30"/></svg><b>You're in!</b></div>
+<script>
+var $ = function (s) { return document.querySelector(s); }, up = false, step = "f", busy = false, cd = 0, tmr;
+function api(path, body) {
+  return fetch("/api/auth/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "Something went wrong."); return j; }); },
+      function () { throw new Error("Could not reach the server. Check your connection."); });
+}
+function shake(el, msg) { el.textContent = msg; el.classList.remove("s"); void el.offsetWidth; el.classList.add("s"); }
+function mode(u) {
+  up = u; $("#t-in").classList.toggle("on", !u); $("#t-up").classList.toggle("on", u); $("#tabs").classList.toggle("up", u);
+  $("#fn").classList.toggle("on", u); $("#fu").classList.toggle("on", u); $("#err").textContent = "";
+  $("#gt").textContent = u ? "Create account" : "Sign in";
+  var h = $("#h"), p = $("#p"); h.style.opacity = p.style.opacity = 0;
+  setTimeout(function () {
+    h.textContent = u ? "Create your account" : "Welcome back";
+    p.textContent = u ? "Free. Takes under a minute." : "Sign in to save your settings and favourites.";
+    h.style.opacity = p.style.opacity = 1;
+  }, 200);
+  $("#pw").autocomplete = u ? "new-password" : "current-password"; document.title = (u ? "Sign up" : "Sign in") + " | BetOracle";
+}
+$("#t-in").onclick = function () { if (step === "f") mode(false); };
+$("#t-up").onclick = function () { if (step === "f") mode(true); };
+$("#eye").onclick = function () { var s = $("#pw").type === "password"; $("#pw").type = s ? "text" : "password"; this.textContent = s ? "Hide" : "Show"; };
+function go(s) {
+  step = s; var f = $("#pf"), c = $("#pc");
+  f.classList.toggle("on", s === "f"); f.classList.toggle("l", s === "c"); c.classList.toggle("on", s === "c");
+  $("#tabs").style.opacity = s === "c" ? .45 : 1; $("#tabs").style.pointerEvents = s === "c" ? "none" : "";
+  if (s === "c") { $("#sent").textContent = $("#email").value.trim(); boxes.forEach(function (b) { b.value = ""; b.classList.remove("f"); }); setTimeout(function () { boxes[0].focus(); }, 450); cdStart(30); }
+  else { clearInterval(tmr); setTimeout(function () { $("#email").focus(); }, 450); }
+}
+function done(j) {
+  try { localStorage.setItem("bo_token", j.token); localStorage.setItem("bo_user", JSON.stringify(j.user)); } catch (e) {}
+  $("#ok").classList.add("on");
+  var n = new URLSearchParams(location.search).get("next");
+  setTimeout(function () { location.href = n && /^[\w-]+\.html$/.test(n) ? n : "index.html"; }, 1700);
+}
+function load(b, on) { b.classList.toggle("ld", on); b.disabled = on; }
+$("#go").onclick = function () {
+  var email = $("#email").value.trim(), pw = $("#pw").value, name = $("#name").value.trim(), e = $("#err");
+  if (!/^\S+@\S+\.\S+$/.test(email)) return shake(e, "Enter a valid email address.");
+  if (pw.length < 8) return shake(e, "Password must be at least 8 characters.");
+  if (up && !name) return shake(e, "Enter your name.");
+  if (up && !$("#age").checked) return shake(e, "You must be 18 or older to sign up.");
+  e.textContent = ""; var b = this; load(b, true);
+  api(up ? "signup" : "login", { name: name, email: email, password: pw, marketing: $("#mk").checked })
+    .then(function (j) { load(b, false); if (j.needsVerify) go("c"); else done(j); })
+    .catch(function (x) { load(b, false); shake(e, x.message); });
+};
+var boxes = [].slice.call(document.querySelectorAll("#otp input"));
+function code() { return boxes.map(function (b) { return b.value; }).join(""); }
+function chk() { boxes.forEach(function (b) { b.classList.toggle("f", !!b.value); }); if (code().length === 6) verify(); }
+boxes.forEach(function (b, i) {
+  b.addEventListener("input", function () { b.value = b.value.replace(/\D/g, "").slice(-1); if (b.value && i < 5) boxes[i + 1].focus(); chk(); });
+  b.addEventListener("keydown", function (e) { if (e.key === "Backspace" && !b.value && i > 0) { boxes[i - 1].value = ""; boxes[i - 1].focus(); chk(); } });
+  b.addEventListener("paste", function (e) {
+    var t = ((e.clipboardData || window.clipboardData).getData("text") || "").replace(/\D/g, "").slice(0, 6); if (!t) return;
+    e.preventDefault(); t.split("").forEach(function (c, k) { boxes[k].value = c; }); boxes[Math.min(t.length, 5)].focus(); chk();
+  });
+});
+function verify() {
+  if (busy || code().length < 6) return; busy = true; var b = $("#vf"); load(b, true); $("#oerr").textContent = "";
+  api("verify", { email: $("#email").value.trim(), code: code() })
+    .then(function (j) { busy = false; load(b, false); done(j); })
+    .catch(function (x) {
+      busy = false; load(b, false); var o = $("#otp"); $("#oerr").textContent = x.message;
+      o.classList.remove("er"); void o.offsetWidth; o.classList.add("er");
+      boxes.forEach(function (c) { c.value = ""; c.classList.remove("f"); }); boxes[0].focus();
+    });
+}
+$("#vf").onclick = function () { if (code().length < 6) shake($("#oerr"), "Enter all 6 digits."); else verify(); };
+function cdStart(n) {
+  clearInterval(tmr); cd = n; var r = $("#rs"); r.disabled = true;
+  (function t() { if (cd <= 0) { r.disabled = false; r.textContent = "Resend code"; return; } r.textContent = "Resend code in " + cd + "s"; cd--; })();
+  tmr = setInterval(function () { if (cd <= 0) { clearInterval(tmr); r.disabled = false; r.textContent = "Resend code"; } else { r.textContent = "Resend code in " + cd + "s"; cd--; } }, 1000);
+}
+$("#rs").onclick = function () {
+  var r = this; r.disabled = true; r.textContent = "Sending...";
+  api("resend", { email: $("#email").value.trim() }).then(function () { cdStart(30); $("#oerr").textContent = ""; })
+    .catch(function (x) { shake($("#oerr"), x.message); r.disabled = false; r.textContent = "Resend code"; });
+};
+$("#wr").onclick = function () { go("f"); };
+document.addEventListener("keydown", function (e) { if (e.key === "Enter" && step === "f" && e.target.tagName === "INPUT" && e.target.type !== "checkbox") $("#go").click(); });
+mode(location.hash === "#signup");
+</script></body></html>
