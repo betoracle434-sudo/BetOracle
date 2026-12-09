@@ -14,6 +14,7 @@ Environment variables (Render -> Environment):
   ANALYSE_DAYS                 how many days ahead get picks (default 7: a whole week)
   LOOP_MINUTES                 background cycle length (default 10)
   LOGO_DAILY_MAX               new club logos downloaded per day (default 60); saved in Redis, so each costs one call ever
+  BACKFILL_DAYS                past days of results collected into each team's history (default 120; 0 = off)
   SPORTAPI_DAILY_LIMIT         your sportapi.ai plan's daily call limit (default 1000); checks stop at 80% of it
 """
 import os
@@ -54,6 +55,9 @@ ANALYSE_DAYS = int(env("ANALYSE_DAYS", "7"))
 LOOP_SECONDS = int(env("LOOP_MINUTES", "10")) * 60
 ADMIN_KEY = env("ADMIN_KEY")
 SPORTAPI_DAILY_LIMIT = int(env("SPORTAPI_DAILY_LIMIT", "1000"))   # set this to your plan's daily limit
+BACKFILL_DAYS = int(env("BACKFILL_DAYS", "120"))      # how many past days of results are collected for team history (0 = off)
+BACKFILL_PER_RUN = int(env("BACKFILL_PER_RUN", "4"))  # old days collected per cycle (about 1 API call each)
+HIST_KEEP = 40                                       # matches kept in each team's saved history
 LOGO_DAILY_MAX = int(env("LOGO_DAILY_MAX", "60"))   # new logos downloaded per day (they are saved in Redis for good)
 API_RESERVE = 0.2            # keep 20% of the daily limit free for visitors and match details
 ENGINE_V = 3                 # raise this to make every no-pick match be checked again with new logic
@@ -463,6 +467,138 @@ def get_day(date, refresh=True):
 # ===========================================================================
 # PICKS: made once, before kickoff, never changed
 # ===========================================================================
+# ===========================================================================
+# TEAM HISTORY: the stats API only returns each team's last 10 matches, so every finished match seen in the
+# daily match lists is also saved in both teams' own history (kept in Redis). Past days are collected a few
+# per cycle, once, while there is plenty of daily budget left. The match page merges both sources.
+# ===========================================================================
+def _redis_pipe(cmds):
+    r = http.post(U_URL + "/pipeline", headers={"Authorization": "Bearer " + U_TOKEN}, json=cmds, timeout=20)
+    r.raise_for_status()
+    out = []
+    for x in r.json():
+        if x.get("error"):
+            raise RuntimeError(x["error"])
+        out.append(x.get("result"))
+    return out
+
+
+def store_mget(keys):
+    if PERSISTENT:
+        return [json.loads(v) if v else None for v in _redis_pipe([["GET", k] for k in keys])]
+    return [store_get(k) for k in keys]
+
+
+def store_mset(items, ttl):
+    if PERSISTENT:
+        _redis_pipe([["SET", k, json.dumps(v), "EX", int(ttl)] for k, v in items])
+        return
+    for k, v in items:
+        store_set(k, v, ttl)
+
+
+def hist_add(rows):
+    """Add finished matches (dicts with d, h, a, hn, an, hs, as, c) to both teams' saved history. True if all saved."""
+    by = {}
+    for r in rows:
+        by.setdefault(r["h"], []).append(r)
+        by.setdefault(r["a"], []).append(r)
+    slugs = list(by)
+    try:
+        for i in range(0, len(slugs), 40):
+            chunk = slugs[i:i + 40]
+            cur = store_mget(["th:" + s for s in chunk])
+            out = []
+            for s, lst in zip(chunk, cur):
+                lst = lst or []
+                seen = {(x["d"], x["h"], x["a"]) for x in lst}
+                for r in by[s]:
+                    k = (r["d"], r["h"], r["a"])
+                    if k not in seen:
+                        lst.append(r)
+                        seen.add(k)
+                lst.sort(key=lambda x: x["d"], reverse=True)
+                out.append(("th:" + s, lst[:HIST_KEEP]))
+            store_mset(out, 200 * 86400)
+        return True
+    except Exception as e:
+        print("HISTORY SAVE ERROR:", type(e).__name__, e, flush=True)
+        return False
+
+
+def archive_utc_day(u, ttl):
+    """Save the finished matches of one UTC day in the teams' histories. True when the day is done."""
+    fx = fixtures_utc(u, ttl)
+    if fx is None:
+        return False
+    done = set(store_get("ad:" + u) or [])
+    rows = []
+    for f in fx:
+        if f.get("src") != "sa" or not f.get("home_slug") or not f.get("away_slug") or f["hs"] is None or f["as"] is None:
+            continue
+        if norm_status(f["raw_status"], f["kick"], f["hs"], f["as"]) != "finished":
+            continue
+        k = f["home_slug"] + "|" + f["away_slug"]
+        if k in done:
+            continue
+        rows.append((k, {"d": u, "h": f["home_slug"], "a": f["away_slug"], "hn": f["home"], "an": f["away"],
+                         "hs": f["hs"], "as": f["as"], "c": f["league"]}))
+    if rows:
+        if not hist_add([r for _, r in rows]):
+            return False
+        done.update(k for k, _ in rows)
+        store_set("ad:" + u, sorted(done), 200 * 86400)
+        print(f"HISTORY: saved {len(rows)} finished matches of {u}", flush=True)
+    return True
+
+
+def history_cycle():
+    today_u = datetime.now(timezone.utc).date()
+    for k in (0, 1):                                   # today and yesterday: same lists the day pages use
+        archive_utc_day((today_u - timedelta(days=k)).isoformat(), 900)
+    if BACKFILL_DAYS <= 0:
+        return
+    cur = store_get("bf:cursor")
+    try:
+        nxt = datetime.strptime(cur, "%Y-%m-%d").date() if cur else today_u - timedelta(days=2)
+    except Exception:
+        nxt = today_u - timedelta(days=2)
+    oldest = today_u - timedelta(days=BACKFILL_DAYS)
+    n = 0
+    while n < BACKFILL_PER_RUN and nxt >= oldest:
+        if _LIM["day"] == utc_day() or calls_today() >= SPORTAPI_DAILY_LIMIT * 0.5:
+            break                                      # old days only use the budget that is clearly spare
+        if not archive_utc_day(nxt.isoformat(), 604800):
+            break
+        nxt -= timedelta(days=1)
+        store_set("bf:cursor", nxt.isoformat(), 400 * 86400)
+        n += 1
+
+
+def hist_as_results(rows):
+    """Saved history rows in the same shape as the stats API's results."""
+    return [{"date": r["d"], "home_score": r["hs"], "away_score": r["as"], "status": "FT",
+             "home_team": r["hn"], "home_slug": r["h"], "away_team": r["an"], "away_slug": r["a"],
+             "league_name": r["c"]} for r in rows]
+
+
+def _day_gap(a, b):
+    try:
+        return abs((datetime.strptime(str(a)[:10], "%Y-%m-%d") - datetime.strptime(str(b)[:10], "%Y-%m-%d")).days)
+    except Exception:
+        return 99
+
+
+def merge_results(res, extra):
+    """The API's results plus saved history, without the same match twice (same teams, dates 1 day apart or less)."""
+    out = list(res)
+    for x in extra:
+        if not any(r.get("home_slug") == x["home_slug"] and r.get("away_slug") == x["away_slug"]
+                   and _day_gap(r.get("date"), x["date"]) <= 1 for r in res):
+            out.append(x)
+    return out
+
+
 _AN = {"running": False}
 
 
@@ -709,6 +845,10 @@ def background_loop():
                     analysis_cycle()
                 finally:
                     _AN["running"] = False
+            try:
+                history_cycle()
+            except Exception as e:
+                print("HISTORY ERROR:", type(e).__name__, e, flush=True)
         except Exception as e:
             print("LOOP ERROR:", type(e).__name__, e, flush=True)
         time.sleep(LOOP_SECONDS)
@@ -836,7 +976,9 @@ def detail(m):
     for side in ("home", "away"):
         try:
             slug, res, _ = find_results(m, side, table)
-            d["form"][side] = form_rows(res, slug, m[side]) if slug else []
+            if slug:
+                saved = store_get("th:" + (m.get(side + "_slug") or slug)) or []
+                d["form"][side] = form_rows(merge_results(res, hist_as_results(saved)), slug, m[side], limit=HIST_KEEP)
         except Exception as e:
             print("FORM ERROR:", m[side], type(e).__name__, e, flush=True)
 
@@ -1188,6 +1330,7 @@ def debug_redis(key: str = ""):
             out["error"] = f"{type(e).__name__}: {e}"
     out["logo_downloads_today"] = int(store_get("logodl:" + utc_day()) or 0)
     out["logo_daily_max"] = LOGO_DAILY_MAX
+    out["history_backfill_cursor"] = store_get("bf:cursor")
     out["sportapi_calls_today"] = calls_today()
     out["logo_status"] = _LOGO_STAT
     return out
@@ -1209,12 +1352,13 @@ def debug_form(key: str = "", home: str = "", away: str = "", date: str = ""):
                 out = {"match": f"{m['home']} v {m['away']}", "league": m["league"]}
                 for side in ("home", "away"):
                     slug, res, tried = find_results(m, side, table)
-                    rows = form_rows(res, slug, m[side], limit=200) if slug else []
+                    saved = (store_get("th:" + (m.get(side + "_slug") or slug)) or []) if slug else []
+                    rows = form_rows(merge_results(res, hist_as_results(saved)), slug, m[side], limit=200) if slug else []
                     comps = {}
                     for r in rows:
                         c = comps.setdefault(r["comp"], {"home": 0, "away": 0})
                         c["home" if r["home"] == m[side] else "away"] += 1
-                    out[side] = {"team": m[side], "slug": slug, "rows_in_results": len(res),
+                    out[side] = {"team": m[side], "slug": slug, "rows_in_results": len(res), "saved_history_rows": len(saved),
                                  "finished_rows_used": len(rows), "by_competition": comps, "newest": rows[:5]}
                 return out
     return {"error": "match not found in the saved days; check the names and the date"}
