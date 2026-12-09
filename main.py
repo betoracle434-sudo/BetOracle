@@ -35,6 +35,7 @@ from fastapi.staticfiles import StaticFiles
 
 import engine
 import logos
+import auth
 
 
 def env(name, default=""):
@@ -1017,6 +1018,7 @@ def detail(m):
 # API ROUTES
 # ===========================================================================
 app = FastAPI()
+app.include_router(auth.make_router(store_get, store_set, store_incr, env, http))
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
