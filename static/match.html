@@ -178,7 +178,7 @@ var USE_SAMPLE = false;
 var N_LAST = 10;   /* "scored a goal" and the recent-matches percentages use this many matches */
 var SHOW_FIRST = 6; /* matches shown before "View all" */
 
-var LOGO = "data:image/jpeg;base64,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";
+var LOGO = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="20" fill="#ffffff"/><text x="48" y="66" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-style="italic" font-size="56"><tspan fill="#0b1e3f">B</tspan><tspan fill="#e63b2e">O</tspan></text></svg>');
 
 var $ = function (s) { return document.querySelector(s); };
 function el(id) { return document.getElementById(id); }
@@ -387,7 +387,7 @@ function pickBlock(p, status, withMade) {
   if (status === "postponed") return '<div class="pk vd"><div class="pr"><b>' + esc(p.label) + '</b><span class="rs void">Void</span></div></div>';
   var rs = p.result === "won" ? '<span class="rs won">&#10003; Won</span>' : (p.result === "lost" ? '<span class="rs lost">&#10007; Lost</span>' : "");
   return '<div class="pk ' + esc(p.level) + '"><div class="pr"><b>' + esc(p.label) + '</b><span class="bg ' + esc(p.level) + '">' + (LV[p.level] || "") + "</span>" + rs + '</div><p class="why">' + esc(p.reason) + "</p>" +
-    (withMade && p.made ? '<p class="made">Pick made ' + esc(fmtMade(p.made)) + ". It is never changed after it is saved.</p>" : "") + "</div>";
+    "</div>";
 }
 
 /* ---------- sections ---------- */
@@ -429,14 +429,18 @@ BUILD.h2h = function (d) {
 
 /* c. overall statistics */
 /* Home / Away counts only matches of this match's competition (e.g. Champions League), when the teams have such matches. */
+function normComp(s) {
+  return String(s || "").toLowerCase().split(/\s[-\u2013]\s|[,:(]/)[0].replace(/\buefa\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+}
+function sameComp(a, b) { return normComp(a) === normComp(b); }
 function inLeague(d) {
-  return d.form.home.concat(d.form.away).some(function (m) { return m.comp === d.league; });
+  return d.form.home.concat(d.form.away).some(function (m) { return sameComp(m.comp, d.league); });
 }
 function sel(list, t, side, d) {
   if (S.mode === "all") return list;
   var scoped = inLeague(d);
   return list.filter(function (m) {
-    if (scoped && m.comp !== d.league) return false;
+    if (scoped && !sameComp(m.comp, d.league)) return false;
     return side === "h" ? m.home === t : m.away === t;
   });
 }
