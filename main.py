@@ -10,9 +10,10 @@ Environment variables (Render -> Environment):
   UPSTASH_REDIS_REST_URL       Upstash database REST URL
   UPSTASH_REDIS_REST_TOKEN     Upstash database REST token
   ADMIN_KEY                    any secret word; lets you open /api/debug/... (optional)
-  MAX_PICKS_PER_RUN            matches analysed per cycle (default 30; lower it to save API calls)
-  ANALYSE_DAYS                 how many days ahead get picks (default 2: today and tomorrow)
-  LOOP_MINUTES                 background cycle length (default 30)
+  MAX_PICKS_PER_RUN            matches analysed per cycle (default 40; lower it to save API calls)
+  ANALYSE_DAYS                 how many days ahead get picks (default 7: a whole week)
+  LOOP_MINUTES                 background cycle length (default 10)
+  LOGO_DAILY_MAX               new club logos downloaded per day (default 60); saved in Redis, so each costs one call ever
   SPORTAPI_DAILY_LIMIT         your sportapi.ai plan's daily call limit (default 1000); checks stop at 80% of it
 """
 import os
@@ -48,11 +49,12 @@ GA_BASE = "https://api.goal-api.com/v1"
 STATS_TTL = 21600            # team results and tables are reused for 6 hours
 H2H_TTL = 604800             # head-to-head is reused for 7 days
 DOC_TTL = 120 * 86400        # saved days are kept for 120 days
-MAX_PICKS_PER_RUN = int(env("MAX_PICKS_PER_RUN", "30"))
-ANALYSE_DAYS = int(env("ANALYSE_DAYS", "2"))
-LOOP_SECONDS = int(env("LOOP_MINUTES", "30")) * 60
+MAX_PICKS_PER_RUN = int(env("MAX_PICKS_PER_RUN", "40"))
+ANALYSE_DAYS = int(env("ANALYSE_DAYS", "7"))
+LOOP_SECONDS = int(env("LOOP_MINUTES", "10")) * 60
 ADMIN_KEY = env("ADMIN_KEY")
 SPORTAPI_DAILY_LIMIT = int(env("SPORTAPI_DAILY_LIMIT", "1000"))   # set this to your plan's daily limit
+LOGO_DAILY_MAX = int(env("LOGO_DAILY_MAX", "60"))   # new logos downloaded per day (they are saved in Redis for good)
 API_RESERVE = 0.2            # keep 20% of the daily limit free for visitors and match details
 ENGINE_V = 3                 # raise this to make every no-pick match be checked again with new logic
 MAX_NODATA_TRIES = 2         # a match with missing data is retried at most this many times
@@ -413,7 +415,8 @@ def refresh_day(date):
     with _LOCK:
         doc = store_get("day:" + date) or {"date": date, "matches": {}}
         d = datetime.strptime(date, "%Y-%m-%d").date()
-        ttl = 3600 if date > today_wat() else 900
+        ahead = (d - datetime.strptime(today_wat(), "%Y-%m-%d").date()).days
+        ttl = 900 if ahead <= 0 else (3600 if ahead == 1 else 21600)
         got = False
         for u in (d - timedelta(days=1), d):
             fx = fixtures_utc(u.isoformat(), ttl)
@@ -435,7 +438,8 @@ def needs_refresh(doc, date):
     age = time.time() - doc.get("built", 0)
     today = today_wat()
     if date > today:
-        return age > 1800
+        tomorrow = (datetime.strptime(today, "%Y-%m-%d").date() + timedelta(days=1)).isoformat()
+        return age > (1800 if date == tomorrow else 21600)
     if date == today:
         return age > 300
     open_ = any(m.get("status") in ("scheduled", "live") or
@@ -445,13 +449,14 @@ def needs_refresh(doc, date):
     return open_ and age > 900 and days_ago <= 3
 
 
-def get_day(date):
+def get_day(date, refresh=True):
+    """A saved day. Visitors pass refresh=False: they only read what the background loop saved, so browsing
+    other days never spends API calls (a day is fetched by a visitor only if it was never saved)."""
     doc = store_get("day:" + date)
-    if needs_refresh(doc, date):
+    if doc is None or (refresh and needs_refresh(doc, date)):
         new = refresh_day(date)
         if new:
             doc = new
-            start_analysis()
     return doc
 
 
@@ -696,7 +701,7 @@ def background_loop():
     while True:
         try:
             t = datetime.strptime(today_wat(), "%Y-%m-%d").date()
-            for i in (-1, 0, 1, 2):
+            for i in range(-3, ANALYSE_DAYS):
                 get_day((t + timedelta(days=i)).isoformat())
             if not _AN["running"]:
                 _AN["running"] = True
@@ -767,10 +772,16 @@ def _comp(r):
     return r.get("league_name") or r.get("competition") or r.get("comp") or ""
 
 
+def _is_team(r, side, slug, team_name):
+    """Does this result row's home/away side belong to the team? Slug first, then the name."""
+    return (r.get(side + "_slug") == slug or engine.slugify(r.get(side + "_team")) == slug
+            or r.get(side + "_team") == team_name)
+
+
 def form_rows(results, slug, team_name, limit=20):
     out = []
     for r in _fin_rows(results):
-        home, away = r.get("home_slug") == slug, r.get("away_slug") == slug
+        home, away = _is_team(r, "home", slug, team_name), _is_team(r, "away", slug, team_name)
         if not (home or away):
             continue
         out.append({"date": str(r.get("date", ""))[:10],
@@ -887,7 +898,7 @@ def startup():
 @app.get("/api/matches")
 def api_matches(date: str = ""):
     date = _valid_date(date) or today_wat()
-    doc = get_day(date)
+    doc = get_day(date, refresh=False)
     if doc is None:
         raise HTTPException(502, "Could not load matches right now. Try again in a minute.")
     rec = record_all().get("all") or [0, 0]
@@ -906,7 +917,7 @@ def api_match(mid: str):
     mm = re.match(r"^(\d{4}-\d{2}-\d{2})-[0-9a-f]{8}$", mid)
     if not mm:
         raise HTTPException(404, "match not found")
-    doc = get_day(mm.group(1))
+    doc = get_day(mm.group(1), refresh=False)
     m = (doc or {}).get("matches", {}).get(mid)
     if not m:
         raise HTTPException(404, "match not found")
@@ -970,6 +981,8 @@ def logo_bytes(kind, rid):
         return None
     if _LIM["day"] == utc_day() or calls_today() >= SPORTAPI_DAILY_LIMIT * 0.95:
         return None                       # keep the daily budget for picks; the badge is shown instead
+    if PERSISTENT and store_incr("logodl:" + utc_day()) > LOGO_DAILY_MAX:
+        return None                       # daily cap for new logos reached: the letters badge shows instead
     store_incr("calls:" + utc_day())
     try:
         r = http.get(f"{SA_BASE}/{kind}/{rid}/logo", headers={"X-Api-Key": env("SPORTAPI_KEY")})
@@ -989,7 +1002,10 @@ def logo_bytes(kind, rid):
             print(f"LOGO: {kind} logos switched off for a day (6 tries failed, last status {r.status_code})", flush=True)
         return None
     st["ok"] += 1
-    store_set(f"logo:{kind}:{rid}", {"ct": ct, "b": base64.b64encode(r.content).decode()})
+    if len(r.content) < 600000:
+        store_set(f"logo:{kind}:{rid}", {"ct": ct, "b": base64.b64encode(r.content).decode()})
+    else:
+        print("LOGO: too big for Redis, kept on disk only:", kind, rid, len(r.content), flush=True)
     _LOGO_MEM[key] = (r.content, ct)
     try:
         os.makedirs(LOGO_DIR, exist_ok=True)
@@ -1144,6 +1160,63 @@ def debug_trace(key: str = "", home: str = "", away: str = "", date: str = ""):
                         "state": state, "code": code, "why": why,
                         "pick": None if not pick else {"label": pick["label"], "level": pick["level"]},
                         "trace": trace, "sportapi_calls_today": calls_today()}
+    return {"error": "match not found in the saved days; check the names and the date"}
+
+
+@app.get("/api/debug/redis")
+def debug_redis(key: str = ""):
+    """Is Redis really saving? Also how many logos are saved and how many were downloaded today."""
+    _admin(key)
+    out = {"persistent": PERSISTENT}
+    if PERSISTENT:
+        try:
+            t = time.time()
+            _redis("SET", "debug:ping", "ok", "EX", 60)
+            out["ping"] = _redis("GET", "debug:ping")
+            out["ms"] = round((time.time() - t) * 1000)
+            _redis("SET", "debug:big", "x" * 300000, "EX", 60)
+            out["can_save_300kb"] = len(_redis("GET", "debug:big") or "") == 300000
+            cur, n = "0", 0
+            for _ in range(60):
+                res = _redis("SCAN", cur, "MATCH", "logo:*", "COUNT", 500)
+                cur = str(res[0])
+                n += len(res[1])
+                if cur == "0":
+                    break
+            out["logos_saved_in_redis"] = n
+        except Exception as e:
+            out["error"] = f"{type(e).__name__}: {e}"
+    out["logo_downloads_today"] = int(store_get("logodl:" + utc_day()) or 0)
+    out["logo_daily_max"] = LOGO_DAILY_MAX
+    out["sportapi_calls_today"] = calls_today()
+    out["logo_status"] = _LOGO_STAT
+    return out
+
+
+@app.get("/api/debug/form")
+def debug_form(key: str = "", home: str = "", away: str = "", date: str = ""):
+    """Which competitions a match's two teams have in their results, split home and away.
+    Example: /api/debug/form?key=ADMIN&home=Stuttgart&away=Lille"""
+    _admin(key)
+    hs, as_ = engine.slugify(home), engine.slugify(away)
+    today = datetime.strptime(today_wat(), "%Y-%m-%d").date()
+    days = [_valid_date(date)] if _valid_date(date) else [(today + timedelta(days=i)).isoformat() for i in range(-1, ANALYSE_DAYS)]
+    for dd in days:
+        doc = get_day(dd, refresh=False) or {"matches": {}}
+        for m in doc["matches"].values():
+            if hs in engine.slugify(m["home"]) and as_ in engine.slugify(m["away"]):
+                table = standings_rows(m)
+                out = {"match": f"{m['home']} v {m['away']}", "league": m["league"]}
+                for side in ("home", "away"):
+                    slug, res, tried = find_results(m, side, table)
+                    rows = form_rows(res, slug, m[side], limit=200) if slug else []
+                    comps = {}
+                    for r in rows:
+                        c = comps.setdefault(r["comp"], {"home": 0, "away": 0})
+                        c["home" if r["home"] == m[side] else "away"] += 1
+                    out[side] = {"team": m[side], "slug": slug, "rows_in_results": len(res),
+                                 "finished_rows_used": len(rows), "by_competition": comps, "newest": rows[:5]}
+                return out
     return {"error": "match not found in the saved days; check the names and the date"}
 
 
