@@ -121,6 +121,7 @@ h1{font-size:19px;margin:10px 0 0;letter-spacing:-.2px}
 .msg{animation:fade .3s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<script src="common.js"></script>
 </head>
 <body>
 <div class="top"><div class="in">
@@ -151,17 +152,15 @@ h1{font-size:19px;margin:10px 0 0;letter-spacing:-.2px}
 </div>
 
 <script>
-/* STAGE 1: sample data. Later set USE_SAMPLE = false and the page reads
-   /api/matches?date=YYYY-MM-DD, which must return:
+/* The page reads /api/matches?date=YYYY-MM-DD, which returns:
    { record:{won,total}, leagues:[{country,name}] (every league, even with no matches that day),
      matches:[ { id, country, league, time:"HH:MM" (Nigeria time), home, away,
        status:"scheduled|live|finished|postponed", score:"2-1" or null,
        pick:{ label, level:"strong|good|risky", reason, result:"won|lost|void|null" } or null } ] }
    Cancelled matches must be sent with status "postponed". */
-var USE_SAMPLE = false;
 var MAX_AHEAD = 60; /* calendar can pick up to this many days ahead; set it to how far your API has fixtures */
 
-/* BO logo: it now comes from theme.js, so the long image text is no longer needed here */
+/* BO logo comes from theme.js */
 var LOGO = window.BO ? BO.logo : "data:,";
 var $ = function (s) { return document.querySelector(s); };
 $("#logo").src = LOGO;
@@ -171,9 +170,8 @@ function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function
 function pad(n) { return String(n).padStart(2, "0"); }
 function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
 function parse(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
-function hash(s) { var x = 0; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x; }
 
-/* Current date and time in Nigeria (WAT), whatever the phone's own time zone is */
+/* Current date in Nigeria (WAT), whatever the phone's own time zone is */
 function wat() {
   var o = {};
   new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
@@ -182,92 +180,9 @@ function wat() {
 }
 
 var TODAY = wat().date;
-var S = { date: TODAY, q: "", lg: "", st: "all", data: null, shut: {} };
+var S = { date: TODAY, q: "", lg: "", st: BO_tab(), data: null, shut: {} };
 
-/* ---------- sample data (stage 1 only) ---------- */
-var LG = [
- ["England","Premier League","Arsenal,Chelsea,Liverpool,Man City"],["England","Championship","Leeds,Sunderland,Norwich,Burnley"],
- ["England","Women's Super League","Arsenal W,Chelsea W,Man City W,Liverpool W"],["Spain","La Liga","Barcelona,Atletico Madrid,Real Betis,Sevilla"],
- ["Spain","La Liga 2","Burgos,Cadiz,Malaga,Elche"],["Italy","Serie A","Inter,Napoli,Roma,Lazio"],["Italy","Serie B","Parma,Como,Venezia,Palermo"],
- ["Germany","Bundesliga","Bayern,Dortmund,Leverkusen,Stuttgart"],["Germany","2. Bundesliga","Hamburg,Schalke,Hannover,Koln"],
- ["France","Ligue 1","PSG,Marseille,Lyon,Monaco"],["France","Ligue 2","Metz,Lorient,Caen,Guingamp"],["Netherlands","Eredivisie","Ajax,FC Utrecht,PSV,Feyenoord"],
- ["Portugal","Primeira Liga","Benfica,Porto,Sporting,Braga"],["Turkey","Super Lig","Galatasaray,Fenerbahce,Besiktas,Trabzonspor"],
- ["Belgium","Pro League","Club Brugge,Anderlecht,Genk,Gent"],["Scotland","Premiership","Celtic,Rangers,Hearts,Aberdeen"],
- ["Nigeria","NPFL","Enyimba,Rangers Intl,Remo Stars,Rivers United"],["Ghana","Premier League","Hearts of Oak,Asante Kotoko,Aduana,Medeama"],
- ["South Africa","Premiership","Sundowns,Pirates,Chiefs,Stellenbosch"],["Egypt","Premier League","Al Ahly,Zamalek,Pyramids,Ismaily"],
- ["Morocco","Botola Pro","Wydad,Raja,FAR Rabat,RS Berkane"],["Saudi Arabia","Pro League","Al Hilal,Al Nassr,Al Ahli,Al Shabab"],
- ["Brazil","Serie A","Flamengo,Palmeiras,Corinthians,Santos"],["Argentina","Liga Profesional","River Plate,Boca Juniors,Racing,Independiente"],
- ["USA","MLS","Inter Miami,LA Galaxy,Seattle,Austin"],["Mexico","Liga MX","Cruz Azul,Toluca,America,Tigres"],["Japan","J1 League","Vissel Kobe,Urawa,Kawasaki,Yokohama"],
- ["Australia","A-League","Wellington Phoenix,Adelaide United,Sydney FC,Melbourne City"],["Europe","Champions League","Barcelona,Bayern,Inter,Liverpool"],
- ["Europe","Europa League","Roma,Lyon,Porto,Ajax"],["Asia","AFC Champions League Elite","Al Wasl,Al Ittihad,Al Hilal,Pohang"],
- ["Africa","CAF Champions League","Al Ahly,Wydad,Sundowns,Enyimba"],["World","Club Friendlies","Brentford,Lens,Genk,Basel"]
-];
-var PK = [
- /* goals */
- ["Over 0.5 goals","strong","Almost every recent match of both teams had at least one goal."],
- ["Over 1.5 goals","strong","Both teams play games with 2+ goals almost every week."],
- ["Over 2.5 goals","good","Both teams had 3+ goals in most of their last 10 matches."],
- ["Under 4.5 goals","strong","Almost no recent match of either team had 5 goals or more."],
- /* both teams to score */
- ["GG (both teams to score)","good","Home team to score 0.5+ and away team to score 0.5+: both scored in most of their last 10 matches."],
- ["NG (one team fails to score)","good","At least one of the two teams often fails to score."],
- /* team goals */
- ["Home team over 0.5 goals","strong","The home team scored in almost every recent home game."],
- ["Away team over 0.5 goals","good","The away team scored in most of its recent away games."],
- ["Home team over 1.5 goals","risky","The home team often scores 2+ goals at home."],
- ["Away team over 1.5 goals","risky","The away team often scores 2+ goals on the road."],
- /* match result */
- ["Home win","good","The home side won most of its recent home games."],
- ["Away win","risky","The away side won most of its recent away games."],
- ["Home or draw","good","The home side did not lose most of its recent home games."],
- ["Away or draw","good","The away side rarely loses on the road."],
- ["Home or away (no draw)","good","Both teams win most games, and few of their matches end level."],
- ["Draw no bet: Home","good","The home side is stronger, and the stake is returned if the game is a draw."],
- ["Draw no bet: Away","risky","The away side is stronger, and the stake is returned if the game is a draw."],
- ["Draw","risky","Both teams draw often and score little against each other."],
- /* handicap */
- ["Home +1 handicap","strong","The home side has not lost by 2 or more goals in its recent home games."],
- ["Home +2 handicap","strong","The home side has not lost by 3 or more goals in its recent home games."],
- ["Away +1 handicap","good","The away side has not lost by 2 or more goals in its recent away games."],
- ["Away +2 handicap","strong","The away side has not lost by 3 or more goals in its recent matches."],
- ["Home -1 handicap","risky","The home side often wins by 2 or more goals at home."],
- ["Away -1 handicap","risky","The away side often wins by 2 or more goals on the road."],
- /* halves */
- ["Home to win either half","risky","Home team to score 0.5+, and the away team is weak on the road."],
- ["Away to win either half","risky","Away team to score 0.5+, and the home team is weak at home."],
- ["1st half over 0.5 goals","good","Home team and away team both scored in the first half in most of their last 10 matches."],
- ["2nd half over 0.5 goals","strong","Almost every recent match of both teams had a goal after half-time."],
- /* UP markets */
- ["Home to win 1UP","good","The home side often takes a one-goal lead during the match."],
- ["Home to win 2UP","risky","The home side often goes two goals up during the match."],
- ["Away to win 1UP","good","The away side often takes a one-goal lead during the match."],
- ["Away to win 2UP","risky","The away side often goes two goals up during the match."],
- /* goals in a row */
- ["Any team to score 3+ goals in a row: Yes","risky","Both teams have conceded runs of goals in recent matches."],
- ["Any team to score 3+ goals in a row: No","good","Neither team has scored three in a row in its recent matches."]
-];
-function sample(date) {
-  var nowMin = wat().min, list = [];
-  LG.forEach(function (L, li) {
-    if (hash(date + L[1]) % 5 === 0) return;
-    var t = L[2].split(",");
-    for (var k = 0; k < 2; k++) {
-      var id = date + "-" + li + k, r = hash(id), hh = 12 + r % 10, mm = [0, 15, 30, 45][(r >>> 4) % 4], mins = hh * 60 + mm, st, sc = null;
-      if (r % 17 === 0) st = "postponed";
-      else if (date < TODAY) st = "finished";
-      else if (date > TODAY) st = "scheduled";
-      else st = mins < nowMin - 110 ? "finished" : (mins <= nowMin ? "live" : "scheduled");
-      if (st === "finished" || st === "live") sc = (r % 4) + "-" + ((r >>> 3) % 3);
-      var p = r % 9 === 0 ? null : PK[r % PK.length], res = null;
-      if (p) res = st === "postponed" ? "void" : (st === "finished" ? ((r % 100) < 66 ? "won" : "lost") : null);
-      list.push({ id: id, country: L[0], league: L[1], time: pad(hh) + ":" + pad(mm), home: t[k * 2], away: t[k * 2 + 1], status: st, score: sc,
-                  pick: p ? { label: p[0], level: p[1], reason: p[2], result: res } : null });
-    }
-  });
-  return Promise.resolve({ record: { won: 41, total: 62 }, leagues: LG.map(function (L) { return { country: L[0], name: L[1] }; }), matches: list });
-}
 function load(date) {
-  if (USE_SAMPLE) return sample(date);
   return fetch("/api/matches?date=" + encodeURIComponent(date)).then(function (r) { if (!r.ok) throw new Error("bad"); return r.json(); });
 }
 
@@ -336,7 +251,7 @@ function rowHtml(m) {
     : m.status === "postponed" ? '<span class="tg pp">Postponed</span>'
     : '<span class="tg">Scheduled</span>';
   var sc = m.score ? m.score.split("-") : null;
-  return '<a class="m" href="match.html?id=' + encodeURIComponent(m.id) + '"><div class="mt"><div><div class="tm">' + esc(m.time) + "</div>" + tg + '</div><div class="tn"><div>' + crest(m.home_logo_url, m.home_abbr) + '<span class="nm">' + esc(m.home) + '</span></div><div>' + crest(m.away_logo_url, m.away_abbr) + '<span class="nm">' + esc(m.away) + '</span></div></div><div class="sc">' + (sc ? "<div>" + esc(sc[0]) + "</div><div>" + esc(sc[1]) + "</div>" : "") + "</div></div>" + pickHtml(m) + "</a>";
+  return '<a class="m" href="match.html?id=' + encodeURIComponent(m.id) + '"><div class="mt"><div><div class="tm">' + esc(BO_T(m.time)) + "</div>" + tg + '</div><div class="tn"><div>' + crest(m.home_logo_url, m.home_abbr) + '<span class="nm">' + esc(m.home) + '</span></div><div>' + crest(m.away_logo_url, m.away_abbr) + '<span class="nm">' + esc(m.away) + '</span></div></div><div class="sc">' + (sc ? "<div>" + esc(sc[0]) + "</div><div>" + esc(sc[1]) + "</div>" : "") + "</div></div>" + pickHtml(m) + "</a>";
 }
 function render() {
   var d = S.data; if (!d) return;
