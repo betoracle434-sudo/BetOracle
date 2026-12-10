@@ -1,4 +1,4 @@
-"""BetOracle accounts: sign up with an emailed code (Brevo), log in, saved email preferences.
+"""BetOracle accounts: sign up with an emailed code (Brevo), log in, saved email preferences, change password.
 
 Users are saved in your Upstash Redis (same store as the picks), passwords are hashed with PBKDF2, and no new
 packages are needed. Environment variables (Render -> Environment):
@@ -14,6 +14,8 @@ import hmac
 import base64
 import hashlib
 import secrets
+import functools
+import traceback
 import html as _html
 
 from fastapi import APIRouter, HTTPException, Request, Header
@@ -22,6 +24,21 @@ EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
 PBKDF2_ROUNDS = 310000
 CODE_MINUTES = 10
 TOKEN_DAYS = 30
+
+
+def safe(fn):
+    """Any unexpected crash is logged with its full traceback and answered with a clean JSON message."""
+    @functools.wraps(fn)
+    def wrapper(*a, **k):
+        try:
+            return fn(*a, **k)
+        except HTTPException:
+            raise
+        except Exception as e:
+            traceback.print_exc()
+            print("AUTH ERROR in", fn.__name__, ":", type(e).__name__, e, flush=True)
+            raise HTTPException(500, "Server error. Please try again in a moment.")
+    return wrapper
 
 
 def make_router(store_get, store_set, store_incr, env, http):
@@ -59,7 +76,12 @@ def make_router(store_get, store_set, store_incr, env, http):
         return hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, PBKDF2_ROUNDS).hex()
 
     def limit(key, mx, ttl):
-        if store_incr("rl:" + key, ttl) > mx:
+        try:
+            n = store_incr("rl:" + key, ttl)
+        except Exception as e:                       # a store hiccup must not break sign in
+            print("RATE LIMIT STORE ERROR:", type(e).__name__, e, flush=True)
+            return
+        if n and n > mx:
             raise HTTPException(429, "Too many tries. Please wait a few minutes and try again.")
 
     def ip_of(req):
@@ -72,11 +94,18 @@ def make_router(store_get, store_set, store_incr, env, http):
     def save(u):
         store_set("user:" + u["email"], u, None if u.get("verified") else 7 * 86400)
 
+    def has_login(u):
+        return bool(u and u.get("salt") and u.get("pw"))
+
     def brevo(path, body):
         key = env("BREVO_API_KEY")
         if not key:
             raise HTTPException(503, "Email is not set up yet.")
-        resp = http.post(BREVO + path, headers={"api-key": key, "content-type": "application/json"}, json=body)
+        try:
+            resp = http.post(BREVO + path, headers={"api-key": key, "content-type": "application/json"}, json=body)
+        except Exception as e:
+            print("BREVO NETWORK ERROR:", path, type(e).__name__, e, flush=True)
+            raise HTTPException(502, "Could not reach the email service. Please try again in a minute.")
         if resp.status_code >= 300:
             print("BREVO ERROR:", path, resp.status_code, resp.text[:300], flush=True)
         return resp
@@ -123,8 +152,16 @@ def make_router(store_get, store_set, store_incr, env, http):
             raise HTTPException(400, "Enter a valid email address.")
         return e
 
+    def current_user(authorization):
+        email = read_token(authorization)
+        u = get_user(email) if email else None
+        if not u or not u.get("verified"):
+            raise HTTPException(401, "Please sign in again.")
+        return u
+
     # ---------------- routes (plain def, so the slow hashing runs in a thread) ----------------
     @r.post("/api/auth/signup")
+    @safe
     def signup(body: dict, req: Request):
         limit("su:ip:" + ip_of(req), 15, 3600)
         email = clean_email(body.get("email"))
@@ -134,7 +171,8 @@ def make_router(store_get, store_set, store_incr, env, http):
             raise HTTPException(400, "Check your details and try again.")
         limit("su:em:" + email, 5, 3600)
         old = get_user(email)
-        if old and old.get("verified"):
+        # a half-made or old-format record (no password saved) can be replaced by signing up again
+        if old and old.get("verified") and has_login(old):
             raise HTTPException(409, "An account with this email already exists. Try signing in.")
         salt = secrets.token_bytes(16)
         u = {"email": email, "name": name, "salt": salt.hex(), "pw": hash_pw(pw, salt),
@@ -143,14 +181,17 @@ def make_router(store_get, store_set, store_incr, env, http):
         return {"needsVerify": True}
 
     @r.post("/api/auth/login")
+    @safe
     def login(body: dict, req: Request):
         limit("li:ip:" + ip_of(req), 30, 600)
         email = clean_email(body.get("email"))
         limit("li:em:" + email, 10, 600)
         u = get_user(email)
         bad = HTTPException(401, "Wrong email or password.")
-        if not u:
+        if not has_login(u):
             hash_pw("x", b"0" * 16)                 # same time as a real check
+            if u:
+                raise HTTPException(401, "This account was made with an older version. Tap Sign up with the same email to set it up again.")
             raise bad
         if not hmac.compare_digest(u["pw"], hash_pw(str(body.get("password") or ""), bytes.fromhex(u["salt"]))):
             raise bad
@@ -160,6 +201,7 @@ def make_router(store_get, store_set, store_incr, env, http):
         return {"token": make_token(email), "user": user_pub(u)}
 
     @r.post("/api/auth/resend")
+    @safe
     def resend(body: dict, req: Request):
         limit("rs:ip:" + ip_of(req), 20, 3600)
         email = clean_email(body.get("email"))
@@ -172,6 +214,7 @@ def make_router(store_get, store_set, store_incr, env, http):
         return {"ok": True}                          # same answer whether the email exists or not
 
     @r.post("/api/auth/verify")
+    @safe
     def verify(body: dict, req: Request):
         limit("vf:ip:" + ip_of(req), 40, 600)
         email = clean_email(body.get("email"))
@@ -200,19 +243,15 @@ def make_router(store_get, store_set, store_incr, env, http):
         return {"token": make_token(email), "user": user_pub(u)}
 
     @r.get("/api/me")
+    @safe
     def me(authorization: str = Header("")):
-        email = read_token(authorization)
-        u = get_user(email) if email else None
-        if not u or not u.get("verified"):
-            raise HTTPException(401, "Please sign in again.")
+        u = current_user(authorization)
         return {"user": user_pub(u), "dailyPicks": bool(u.get("marketing")), "results": bool(u.get("results"))}
 
     @r.put("/api/me/prefs")
+    @safe
     def prefs(body: dict, authorization: str = Header("")):
-        email = read_token(authorization)
-        u = get_user(email) if email else None
-        if not u or not u.get("verified"):
-            raise HTTPException(401, "Please sign in again.")
+        u = current_user(authorization)
         if "dailyPicks" in body:
             on = bool(body["dailyPicks"])
             if on != bool(u.get("marketing")):
@@ -220,6 +259,25 @@ def make_router(store_get, store_set, store_incr, env, http):
                 brevo_list(u, on)
         if "results" in body:
             u["results"] = bool(body["results"])
+        save(u)
+        return {"ok": True}
+
+    @r.put("/api/me/password")
+    @safe
+    def change_password(body: dict, authorization: str = Header("")):
+        u = current_user(authorization)
+        limit("cp:em:" + u["email"], 8, 600)
+        cur = str(body.get("current") or "")
+        new = str(body.get("new") or "")
+        if not has_login(u) or not hmac.compare_digest(u["pw"], hash_pw(cur, bytes.fromhex(u["salt"]))):
+            raise HTTPException(400, "Your current password is wrong.")
+        if not 8 <= len(new) <= 128:
+            raise HTTPException(400, "New password must be 8 to 128 characters.")
+        if new == cur:
+            raise HTTPException(400, "Choose a password different from the current one.")
+        salt = secrets.token_bytes(16)
+        u["salt"] = salt.hex()
+        u["pw"] = hash_pw(new, salt)
         save(u)
         return {"ok": True}
 
